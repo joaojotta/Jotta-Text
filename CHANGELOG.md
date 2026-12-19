@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Jotta Text v0.7.2 — 2026-12-19
 
 - Opening a file focuses its existing tab, including in another editor pane,
   and brings the tab into view. New files open in the rightmost tab position.
