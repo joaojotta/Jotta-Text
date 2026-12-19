@@ -111,6 +111,17 @@ folder so relative stylesheets, scripts and images load. HTML, CSS and JavaScrip
 buffers and refresh the browser while typing, without saving the source files.
 An untitled document set to HTML can also be previewed. Selecting another HTML file and invoking preview opens that file.
 
+PHP files can be previewed too. Web Preview runs them with the `php-cgi` program
+from your own PHP installation (on Arch, the `php-cgi` package; on Debian/Ubuntu,
+`php-cgi`; on Windows, `php-cgi.exe` from PHP on your `PATH`). Set
+`LITEFRONT_PHP_CGI` to its full path if it is installed elsewhere. GET and POST
+requests, query strings, headers, cookies and redirects work, and a folder
+without `index.html` opens its `index.php`. PHP runs the saved files, so save to
+see a change; the browser then reloads by itself. Without `php-cgi`, PHP pages
+show an error explaining what to install and their source is never shown. The
+Flatpak cannot use PHP installed on the host, and the browser version cannot run
+PHP.
+
 ## Document outline
 
 Choose **View → Document outline**, click the outline icon in the activity rail,
@@ -188,7 +199,8 @@ filenames, source code and internal command IDs remain unchanged.
   narrow panes and show tooltips. Formatting acts on selected text or lines.
 - Markdown preview alongside editing, including unsaved documents and edits.
   Choose **Markdown** in the status-bar language selector for an untitled file,
-  then click Preview or press `Ctrl+Alt+M`. Preview follows the active color theme and selected UI/code fonts, updating
+  then click the Markdown Preview button at the top right of the tabs (shown only
+  for Markdown documents) or press `Ctrl+Alt+M`. Preview follows the active color theme and selected UI/code fonts, updating
   immediately when either changes. Preview never saves the source.
 - **HTML** exports the current Markdown buffer through the system Save dialog.
   **PDF** asks for a destination in the same system Save dialog and writes a PDF
@@ -254,8 +266,8 @@ the source file. Image/font tabs and their preview settings reopen with your ses
 
 This adapts Jotta Edit's visual style; it does not implement that project's full
 Git, remote-folder or full settings feature set. PHP highlighting and
-formatting are included; PHP execution and a PHP language server are not bundled.
-The static preview refuses PHP source files. Markdown rendering uses LiteMark
+formatting are included; PHP itself and a PHP language server are not bundled.
+Web Preview runs PHP only through an installed `php-cgi`. Markdown rendering uses LiteMark
 and does not cover every CommonMark extension; native preview has limited table,
 image and inline HTML rendering. HTML/PDF output supports the toolbar's tables,
 images, underline, subscript and superscript. Underline, subscript and superscript

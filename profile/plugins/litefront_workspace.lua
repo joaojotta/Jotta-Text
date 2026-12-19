@@ -16,6 +16,24 @@ local visual = require 'litefront.visual'
 
 function Node:should_show_tabs() return not self.locked end
 function EmptyView:get_name() return T('Welcome') end
+
+-- Reuse an open file across panes and reveal its tab as soon as it is opened.
+local open_doc=RootView.open_doc
+function RootView:open_doc(doc)
+  local view
+  for _,candidate in ipairs(self.root_node:get_children()) do
+    if candidate.doc==doc then view=candidate;break end
+  end
+  view=view or open_doc(self,doc)
+  if view then
+    local node=self.root_node:get_node_for_view(view)
+    node:set_active_view(view)
+    node:scroll_tabs_to_visible()
+    core.redraw=true
+  end
+  return view
+end
+
 local function language_area()
   if not visual.document_view() then return end
   local status=core.status_view

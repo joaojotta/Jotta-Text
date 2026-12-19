@@ -72,6 +72,7 @@ core.add_thread(function()
   dofile(DATADIR..'/litefront/visuals-test.lua')
   dofile(DATADIR..'/litefront/markdown-test.lua')
   dofile(DATADIR..'/litefront/explorer-test.lua')
+  dofile(DATADIR..'/litefront/tabs-test.lua')
   local file=io.open(USERDIR..'/smoke-result.txt','w')
   for _,item in ipairs(core.log_items) do
     file:write(item.level..': '..item.text..'\n')

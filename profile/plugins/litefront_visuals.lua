@@ -65,7 +65,6 @@ function Rail:items()
     {'folder',core.litefront_no_project and 'Open Folder…' or 'Toggle Explorer',core.litefront_no_project and 'core:open-project-folder' or 'litefront:toggle-explorer'},
     {'search','Search Project','project-search:find'},
     {'outline','Document outline','litefront:document-outline'},
-    {'markdown-preview','Markdown Preview','litefront:md-preview'},
     {'live-preview','Web Preview','litefront:open-web-preview'},
     {'formatter','Format Document','litefront:format-prettier'},
   }) do
@@ -119,8 +118,16 @@ function sidebar:resize(axis,value)
 end
 
 -- Fixed, compact tabs leave space to double-click even on large screens.
-local tools_width=120
-local function tab_space(node) return math.max(1,node.size.x-tools_width*SCALE) end
+-- The Markdown Preview tool only appears while a Markdown document is active.
+local function is_markdown(view) return view and view.doc and view.doc.syntax and view.doc.syntax.name=='Markdown' end
+local function tool_items(node)
+  local items={{'plus','core:new-doc','New File'},{'formatter','litefront:format-prettier','Format Document'}}
+  if is_markdown(node.active_view) then items[#items+1]={'markdown-preview','litefront:md-preview','Markdown Preview'} end
+  items[#items+1]={false,false,'Editor Actions'}
+  return items
+end
+local function tools_width(node) return 8+#tool_items(node)*28 end
+local function tab_space(node) return math.max(1,node.size.x-tools_width(node)*SCALE) end
 local function visible_capacity(self)
   local available=tab_space(self)
   local count=math.max(1,math.floor(available/(100*SCALE)))
@@ -216,16 +223,18 @@ actions:register(nil,{
 })
 local function toolbar(node)
   local result={}
-  for i,item in ipairs({{'plus','core:new-doc','New File'},{'formatter','litefront:format-prettier','Format Document'},{'markdown-preview','litefront:md-preview','Markdown Preview'},{false,false,'Editor Actions'}}) do
-    result[i]={x=node.position.x+node.size.x-(tools_width-4-(i-1)*28)*SCALE,y=node.position.y+2*SCALE,w=26*SCALE,h=24*SCALE,icon=item[1],command=item[2],label=item[3]}
+  local width=tools_width(node)
+  for i,item in ipairs(tool_items(node)) do
+    result[i]={x=node.position.x+node.size.x-(width-4-(i-1)*28)*SCALE,y=node.position.y+2*SCALE,w=26*SCALE,h=24*SCALE,icon=item[1],command=item[2],label=item[3]}
   end
   return result
 end
 local draw_tabs=Node.draw_tabs
 function Node:draw_tabs()
   draw_tabs(self)
-  renderer.draw_rect(self.position.x+self.size.x-tools_width*SCALE,self.position.y,tools_width*SCALE,28*SCALE,style.background2)
-  renderer.draw_rect(self.position.x+self.size.x-tools_width*SCALE,self.position.y,1,28*SCALE,style.divider)
+  local width=tools_width(self)*SCALE
+  renderer.draw_rect(self.position.x+self.size.x-width,self.position.y,width,28*SCALE,style.background2)
+  renderer.draw_rect(self.position.x+self.size.x-width,self.position.y,1,28*SCALE,style.divider)
   for i,b in ipairs(toolbar(self)) do
     if self.litefront_tool_hover==i then visual.rounded(b.x,b.y,b.w,b.h,4*SCALE,style.hover_background) end
     if b.icon then visual.icon(b.icon,b.x+5*SCALE,b.y+4*SCALE,16*SCALE,self.litefront_tool_hover==i and style.text or style.dim)

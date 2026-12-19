@@ -19,7 +19,7 @@ function core.open_doc(filename,...)
 end
 local open_view=RootView.open_doc
 function M.text_doc(filename) return open_doc(filename) end
-function M.open_text(filename) return open_view(core.root_view,M.text_doc(filename)) end
+function M.open_text(filename) return core.root_view:open_doc(M.text_doc(filename)) end
 function RootView:open_doc(doc)
   if not doc.litefront_media then return open_view(self,doc) end
   for _,view in ipairs(self.root_node:get_children()) do

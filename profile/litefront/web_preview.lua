@@ -43,14 +43,14 @@ function M.open()
   local root=not core.litefront_no_project and core.project_dir or nil
   local file='index.html'
   local virtual
-  if current and (current:lower():match('%.html?$') or current:lower():match('%.xhtml$')) then
+  if current and (current:lower():match('%.html?$') or current:lower():match('%.xhtml$') or current:lower():match('%.php$')) then
     if not root or not inside(current,root) then root=common.dirname(current) end
     file=current:sub(#root+2)
   elseif doc and not current and doc.syntax and doc.syntax.name=='HTML' then
     root=root or core.project_dir;virtual=doc
     M.virtual_counter=(M.virtual_counter or 0)+1
     file=M.virtual_doc==doc and M.virtual_path or '__jotta-text_unsaved_'..os.time()..'_'..M.virtual_counter..'.html'
-  elseif not root then core.error('Open an HTML file or choose HTML as the language to start web preview');return end
+  elseif not root then core.error('Open an HTML or PHP file, or choose HTML as the language, to start web preview');return end
   local helper=os.getenv('LITEFRONT_PREVIEW_BROWSER') or require('litefront.runtime').dialog
   local uri_path=file:gsub('[^%w%-%._~/]',function(c) return string.format('%%%02X',c:byte()) end)
   if M.process and M.process:running() and M.root==root then

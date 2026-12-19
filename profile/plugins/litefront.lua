@@ -49,10 +49,12 @@ local function button_rects(view)
   local x,y=left,view.position.y+4*SCALE
   local right=view.position.x+view.size.x-4*SCALE
   for _,item in ipairs(markdown_actions) do
-    local w=(item.width or 28)*SCALE
-    if x+w>right and x>left then x=left;y=y+H*SCALE end
-    result[#result+1]={item=item,x=x,y=y,w=math.min(w,math.max(1,right-left)),h=H*SCALE-8*SCALE}
-    x=x+w+2*SCALE
+    if not item.hidden then
+      local w=(item.width or 28)*SCALE
+      if x+w>right and x>left then x=left;y=y+H*SCALE end
+      result[#result+1]={item=item,x=x,y=y,w=math.min(w,math.max(1,right-left)),h=H*SCALE-8*SCALE}
+      x=x+w+2*SCALE
+    end
   end
   return result,y-view.position.y+H*SCALE-4*SCALE
 end

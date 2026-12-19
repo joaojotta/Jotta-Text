@@ -34,6 +34,13 @@ assert(file,'expanding a folder did not show its files')
 click(file)
 assert(core.active_view.doc and core.active_view.doc.abs_filename==core.project_dir..'/nested/note.md','file click did not open the document')
 assert(not core.root_view.root_node:get_node_for_view(core.active_view).locked,'file opened inside the sidebar')
+local opened=core.active_view
+local opened_node=core.root_view.root_node:get_node_for_view(opened)
+assert(opened_node.views[#opened_node.views]==opened,'explorer did not append the new tab on the right')
+local tab_count=#opened_node.views
+click(file)
+assert(core.active_view==opened and opened_node.active_view==opened,'explorer did not focus the existing tab')
+assert(#opened_node.views==tab_count,'explorer duplicated an existing tab')
 -- Test elapsed-time animation and interrupted transitions without sleeping.
 local bar=require('plugins.litefront_shell').bar
 local menu_x,menu_y,menu_width=bar.position.x,bar.position.y,bar.size.x

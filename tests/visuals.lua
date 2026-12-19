@@ -88,6 +88,16 @@ local old=#pane.views
 local button=visuals.toolbar(pane)[1]
 core.root_view:on_mouse_pressed('left',button.x+button.w/2,button.y+button.h/2,1)
 assert(#pane.views==old+1 and core.active_view.doc,'tab toolbar New File failed')
+-- Markdown Preview has a single button: in the tab toolbar, for Markdown only.
+local function has_preview(items) for _,b in ipairs(items) do if b.command=='litefront:md-preview' then return true end end end
+assert(not has_preview(visuals.rail:items()),'action rail still shows Markdown Preview')
+assert(not has_preview(visuals.toolbar(pane)),'Markdown Preview shown for a non-Markdown document')
+local workspace=require 'plugins.litefront_workspace'
+workspace.set_language(core.active_view.doc,require('core.syntax').get('note.md'))
+assert(has_preview(visuals.toolbar(pane)),'Markdown Preview missing for a Markdown document')
+local last=visuals.toolbar(pane)[#visuals.toolbar(pane)]
+assert(math.abs(last.x+last.w-(pane.position.x+pane.size.x-6*SCALE))<1,'tab toolbar is not right-aligned')
+workspace.set_language(core.active_view.doc,nil)
 assert(core.status_view:get_item('litefront:breadcrumb'),'breadcrumb missing')
 assert(core.status_view:get_item('litefront:encoding'),'encoding indicator missing')
 assert(core.status_view:get_item('litefront:theme-toggle'),'theme switch missing')

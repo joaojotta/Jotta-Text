@@ -69,9 +69,66 @@ async function canonical(name){
     return path.join(await canonical(parent),path.basename(name));
   }
 }
+// PHP runs through the system's php-cgi; the source itself is never served.
+// Unsaved PHP buffers are not executed: PHP reads scripts and includes from disk.
+const phpRuntime=process.env.LITEFRONT_PHP_CGI||'php-cgi';
+function runPHP(req,res,url,requested,name,send){
+  const scriptName='/'+path.relative(root,requested).split(path.sep).join('/');
+  const env={};
+  // Inherited HTTP_* variables would be mistaken for request headers (httpoxy).
+  for(const [key,value]of Object.entries(process.env))if(!key.startsWith('HTTP_'))env[key]=value;
+  Object.assign(env,{GATEWAY_INTERFACE:'CGI/1.1',SERVER_SOFTWARE:'Jotta Text preview',SERVER_PROTOCOL:'HTTP/'+req.httpVersion,
+    SERVER_NAME:'127.0.0.1',SERVER_ADDR:'127.0.0.1',SERVER_PORT:String(server.address().port),REMOTE_ADDR:req.socket.remoteAddress||'127.0.0.1',
+    REQUEST_METHOD:req.method,REQUEST_URI:req.url,QUERY_STRING:url.search.slice(1),DOCUMENT_ROOT:root,
+    SCRIPT_NAME:scriptName,PHP_SELF:scriptName,SCRIPT_FILENAME:name,REDIRECT_STATUS:'200'});
+  for(const [header,value]of Object.entries(req.headers)){
+    const key=header.toUpperCase().replace(/-/g,'_');
+    if(key==='CONTENT_TYPE'||key==='CONTENT_LENGTH')env[key]=String(value);
+    else if(key!=='PROXY')env['HTTP_'+key]=Array.isArray(value)?value.join(', '):String(value);
+  }
+  const responseVersion=version();
+  const child=spawn(phpRuntime,[],{cwd:path.dirname(name),env,stdio:['pipe','pipe','pipe'],windowsHide:true});
+  const stdout=[],stderr=[];let failed=false;
+  const timer=setTimeout(()=>{failed=true;child.kill();send(504,'PHP took longer than 30 seconds');},30000);
+  child.stdout.on('data',chunk=>stdout.push(chunk));
+  child.stderr.on('data',chunk=>stderr.push(chunk));
+  child.stdin.on('error',()=>{});
+  child.on('error',error=>{
+    clearTimeout(timer);if(failed)return;failed=true;
+    send(error.code==='ENOENT'?503:500,error.code==='ENOENT'?'PHP preview needs php-cgi. Install PHP (with php-cgi) or set LITEFRONT_PHP_CGI.':'Could not start PHP');
+  });
+  req.pipe(child.stdin);
+  child.on('close',code=>{
+    clearTimeout(timer);if(failed)return;
+    const output=Buffer.concat(stdout);
+    if(!output.length)return send(500,Buffer.concat(stderr).toString()||`php-cgi exited with code ${code}`);
+    let split=output.indexOf('\r\n\r\n'),gap=4;
+    const lf=output.indexOf('\n\n');
+    if(lf!==-1&&(split===-1||lf<split)){split=lf;gap=2;}
+    const head=split===-1?'':output.subarray(0,split).toString('latin1');
+    let body=split===-1?output:output.subarray(split+gap);
+    let status=200,statusText;const headers={};
+    for(const line of head.split(/\r?\n/)){
+      const colon=line.indexOf(':');if(colon<1)continue;
+      const key=line.slice(0,colon).trim(),value=line.slice(colon+1).trim(),lower=key.toLowerCase();
+      if(lower==='status'){status=Number.parseInt(value,10)||200;statusText=value.replace(/^\d+\s*/,'')||undefined;}
+      else if(lower==='content-length')continue;
+      else if(lower==='set-cookie')(headers[key]??=[]).push(value);
+      else headers[key]=value;
+    }
+    if(!head.match(/^status:/im)&&Object.keys(headers).some(key=>key.toLowerCase()==='location'))status=302;
+    const typeKey=Object.keys(headers).find(key=>key.toLowerCase()==='content-type');
+    if(!typeKey)headers['Content-Type']='text/html; charset=UTF-8';
+    if(/^text\/html/i.test(headers[typeKey||'Content-Type']))body=Buffer.concat([body,Buffer.from(reload(responseVersion))]);
+    headers['Cache-Control']??='no-store';headers['Content-Length']=body.length;
+    res.writeHead(status,statusText,headers);
+    res.end(req.method==='HEAD'?undefined:body);
+  });
+}
+const exists=name=>fs.stat(name).then(stat=>stat.isFile(),()=>false);
 const server=http.createServer(async(req,res)=>{
-  const send=(status,text)=>{res.writeHead(status,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(text);};
-  if(!['GET','HEAD'].includes(req.method))return send(405,'Method not allowed');
+  const send=(status,text)=>{if(res.headersSent)return res.end();res.writeHead(status,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(text);};
+  if(!['GET','HEAD','POST'].includes(req.method))return send(405,'Method not allowed');
   try{
     const url=new URL(req.url,'http://127.0.0.1');
     if(url.pathname==='/__litefront_status')return send(200,version());
@@ -87,10 +144,15 @@ const server=http.createServer(async(req,res)=>{
     if(!inside(name))return send(403,'Outside project');
     const stat=await fs.stat(name).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
     if(stat?.isDirectory()){
-      requested=path.join(requested,'index.html');name=await canonical(path.join(name,'index.html'));
+      const index=!overlays.has(path.join(requested,'index.html'))&&!await exists(path.join(name,'index.html'))&&await exists(path.join(name,'index.php'))?'index.php':'index.html';
+      requested=path.join(requested,index);name=await canonical(path.join(name,index));
     }
     if(!inside(name))return send(403,'Outside project');
-    if(path.extname(name).toLowerCase()==='.php')return send(403,'PHP requires a PHP runtime');
+    if(path.extname(name).toLowerCase()==='.php'){
+      if(!await exists(name))return send(404,'Cannot serve this file');
+      return runPHP(req,res,url,requested,name,send);
+    }
+    if(req.method==='POST')return send(405,'Method not allowed');
     const type=mime[path.extname(name).toLowerCase()]||'application/octet-stream';
     const responseVersion=version();
     const buffer=overlays.get(requested)??overlays.get(name);

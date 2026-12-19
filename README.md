@@ -38,7 +38,7 @@ by [Jotta Edit](https://github.com/joaojotta/jotta-edit).
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **Code editing**       | Syntax highlighting, language detection, diagnostics, Emmet, snippets, and Tab/Enter completion—including CSS inside HTML. |
 | **Markdown**           | Formatting toolbar, theme-aware preview, and desktop HTML/PDF export through a Save dialog.                                |
-| **Live web preview**   | Browser updates as you edit HTML, CSS and JavaScript, including unsaved changes.                                           |
+| **Live web preview**   | Browser updates as you edit HTML, CSS and JavaScript, including unsaved changes. PHP pages run through your `php-cgi`.     |
 | **Workspace recovery** | Open files and folders, unsaved documents, cursors, selections and scroll positions restored on restart.                   |
 | **Appearance**         | 21 editor palettes and matching UI schemes, a theme editor, Rubik UI and JetBrains Mono code fonts.                        |
 | **Visual tools**       | Document outline, resizable explorer, minimap, inline color picker, image viewer and font previews.                        |

@@ -15,6 +15,11 @@ if phase=='1' then
   local opened={}
   for _,extension in ipairs({'png','jpg','gif','bmp','webp','svg','ico','tiff'}) do
     local view=assert(open('sample.'..extension),'could not open '..extension)
+    local node=core.root_view.root_node:get_node_for_view(view)
+    assert(core.active_view==view and node.active_view==view,'media did not receive focus')
+    assert(node.views[#node.views]==view,'media tab did not open at the rightmost position')
+    local index=node:get_view_idx(view)
+    assert(index>=node.tab_offset and index<node.tab_offset+node:get_visible_tabs_number(),'media tab was not revealed')
     assert(view.litefront_media=='image' and not view.doc,'image was opened as editable text')
     assert(view.image_width>0 and view.image_height>0,'missing image dimensions')
     view.size.x,view.size.y=350,300

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Opening a file focuses its existing tab, including in another editor pane,
+  and brings the tab into view. New files open in the rightmost tab position.
+- Markdown Preview now has a single button, at the top right of the tabs, and
+  it appears only while a Markdown document is active. The buttons in the left
+  action bar and in the Markdown formatting toolbar were removed; the menus and
+  `Ctrl+Alt+M` still work.
+- Web Preview runs PHP files with your installed `php-cgi` (or the program named
+  by `LITEFRONT_PHP_CGI`), including POST forms, query strings, cookies and
+  redirects, and reloads the browser when you save. A folder without
+  `index.html` opens `index.php`. Without `php-cgi`, PHP pages show what to
+  install instead of their source. Not available in the Flatpak or browser
+  version.
+
 ## Jotta Text v0.7.1 — 2026-11-16
 
 - Settings: **Apply** saves and applies your changes but keeps the window open,

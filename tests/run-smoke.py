@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory(prefix='litefront-smoke-') as directory:
     shutil.copy2(ROOT / 'tests/workspace.lua',data / 'litefront/workspace-test.lua')
     shutil.copy2(ROOT / 'tests/dialogs-html.lua',data / 'litefront/dialogs-html-test.lua')
     shutil.copy2(ROOT / 'tests/explorer.lua',data / 'litefront/explorer-test.lua')
+    shutil.copy2(ROOT / 'tests/tabs.lua',data / 'litefront/tabs-test.lua')
     shutil.copy2(ROOT / 'tests/markdown.lua',data / 'litefront/markdown-test.lua')
     shutil.copy2(ROOT / 'tests/visuals.lua',data / 'litefront/visuals-test.lua')
     init = data / 'litefront/init.lua'

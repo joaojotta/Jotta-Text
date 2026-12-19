@@ -83,8 +83,8 @@ local function export(pdf)
 end
 function M.actions(wrap)
   local result={}
-  local function action(id,label,glyph,fn,width)
-    result[#result+1]={name='litefront:md-'..id,label=label,glyph=glyph,icon=not id:match('^export%-') and 'md-'..id or nil,fn=fn,width=width}
+  local function action(id,label,glyph,fn,width,hidden)
+    result[#result+1]={name='litefront:md-'..id,label=label,glyph=glyph,icon=not id:match('^export%-') and 'md-'..id or nil,fn=fn,width=width,hidden=hidden}
   end
   action('heading','Heading','H',heading)
   action('bold','Bold','B',function() wrap('**','**','bold') end)
@@ -107,7 +107,7 @@ function M.actions(wrap)
   action('preview','Markdown Preview','◉',function()
     if not docview() then core.error('Choose Markdown as the document language to preview it');return end
     require('core.command').perform('litemark:view current markdown')
-  end)
+  end,nil,true) -- The tab toolbar owns the visible preview button.
   action('export-html','Export HTML','HTML',function() export(false) end,46)
   action('export-pdf','Export PDF','PDF',function() export(true) end,38)
   return result
