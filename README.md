@@ -1,12 +1,22 @@
-# Jotta Text
+<p align="center">
+  <img src="profile/assets/app-icons/jotta-text-256.png" width="96" height="96" alt="Jotta Text icon">
+</p>
 
-Jotta Text v0.8.0 is a Rust editor for Linux, Windows and the browser. The desktop
-and web editions share the same editing core and the familiar v0.7.2 workbench.
+<h1 align="center">Jotta Text</h1>
 
-The app is named **Jotta Text**. The official Flatpak ID is
-`io.github.joaojotta.JottaText` and the executable is `jotta-text`.
+<p align="center">
+  <a href="CHANGELOG.md"><img src="docs/version.svg" alt="Version 0.8.0"></a>
+</p>
+
+<p align="center">
+  A focused editor for code, Markdown and web projects.<br>
+  <strong>Linux · Windows · Web</strong>
+</p>
 
 ## Build and run
+
+The desktop and browser editions share the same Rust editing core. The official
+Flatpak ID is `io.github.joaojotta.JottaText` and the executable is `jotta-text`.
 
 The project pins Rust 1.92.0. Linux builds need a C linker, pkg-config and
 X11/Wayland development headers.
