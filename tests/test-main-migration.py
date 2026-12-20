@@ -38,15 +38,12 @@ with tempfile.TemporaryDirectory(prefix="jotta-migration-") as name:
         }
     )
     (old / "app.ron").write_text(original)
-    env = dict(
-        os.environ,
-        XDG_DATA_HOME=str(temp / "data"),
-        XDG_CONFIG_HOME=str(temp / "config"),
-        LIBGL_ALWAYS_SOFTWARE="1",
-    )
+    env = os.environ.copy()
     env.pop("WAYLAND_DISPLAY", None)
     env.pop("WAYLAND_SOCKET", None)
     if options.flatpak_build:
+        # Flatpak needs the host XDG_DATA_HOME to find user-installed runtimes.
+        # Only the sandboxed editor should see the temporary session directory.
         command = [
             "flatpak",
             "build",
@@ -65,12 +62,16 @@ with tempfile.TemporaryDirectory(prefix="jotta-migration-") as name:
             "/app/bin/jotta-text",
         ]
     else:
+        env.update(
+            XDG_DATA_HOME=str(temp / "data"),
+            XDG_CONFIG_HOME=str(temp / "config"),
+            LIBGL_ALWAYS_SOFTWARE="1",
+        )
         command = [str(ROOT / "dist/rust-target/release/jotta-text")]
     child = subprocess.Popen(
         command,
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
         start_new_session=True,
     )
     try:

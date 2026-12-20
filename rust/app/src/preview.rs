@@ -541,13 +541,13 @@ mod tests {
     #[test]
     fn snapshots_ignore_php_buffers_and_paths_outside_the_root() {
         let directory = tempfile::tempdir().unwrap();
+        // Match native document keys, including the verbatim path prefix on Windows.
+        let root = directory.path().canonicalize().unwrap();
         let mut workspace = Workspace::default();
         workspace.open(
             "outside.html".into(),
             Some(
-                directory
-                    .path()
-                    .with_extension("other")
+                root.with_extension("other")
                     .join("outside.html")
                     .to_str()
                     .unwrap()
@@ -558,7 +558,7 @@ mod tests {
         workspace.active_mut().unwrap().replace(0..0, "dirty");
         workspace.open(
             "index.php".into(),
-            Some(directory.path().join("index.php").to_str().unwrap().into()),
+            Some(root.join("index.php").to_str().unwrap().into()),
             "<?php echo 'saved';",
         );
         workspace

@@ -36,9 +36,11 @@ flatpak install --user --or-update ./dist/JottaText-0.8.0-x86_64.flatpak
 flatpak run io.github.joaojotta.JottaText
 ```
 
-See [BUILD_UBUNTU.md](BUILD_UBUNTU.md), [BUILD_WINDOWS.md](BUILD_WINDOWS.md),
-[the migration and feature guide](docs/RUST_TRANSITION.md) and
-[PUBLISHING.md](PUBLISHING.md) for platform packages and release builds.
+For local packaging, see [BUILD_UBUNTU.md](BUILD_UBUNTU.md) and
+[BUILD_WINDOWS.md](BUILD_WINDOWS.md). The [GitHub Actions build guide](PUBLISHING.md)
+explains how to get the Flatpak, AppImage, Windows installer and portable ZIP,
+and web ZIP from a workflow run. See the [migration guide](docs/RUST_TRANSITION.md)
+for feature coverage.
 
 ## Editing and appearance
 
