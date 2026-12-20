@@ -17,6 +17,7 @@ const editable=new Set(['.html','.htm','.xhtml','.css','.js','.mjs','.cjs','.jso
 let diskVersion='initial',bufferVersion=0;
 let overlays=new Map();
 const clients=new Set();
+const phpChildren=new Set();
 const version=()=>`${diskVersion}:${bufferVersion}`;
 function announce(){for(const client of clients)client.write(`data: ${version()}\n\n`);}
 let initialBuffers;
@@ -36,6 +37,7 @@ if(mode==='--editor'){
         overlays=next;bufferVersion++;announce();
       }
       initialBuffers();
+      if(Number.isSafeInteger(data.revision))console.log(JSON.stringify({applied:data.revision}));
     }catch{ /* An interrupted or malformed editor message keeps the last complete snapshot. */ }
   });
   input.on('close',()=>{initialBuffers();stop();});
@@ -88,6 +90,7 @@ function runPHP(req,res,url,requested,name,send){
   }
   const responseVersion=version();
   const child=spawn(phpRuntime,[],{cwd:path.dirname(name),env,stdio:['pipe','pipe','pipe'],windowsHide:true});
+  phpChildren.add(child);
   const stdout=[],stderr=[];let failed=false;
   const timer=setTimeout(()=>{failed=true;child.kill();send(504,'PHP took longer than 30 seconds');},30000);
   child.stdout.on('data',chunk=>stdout.push(chunk));
@@ -99,6 +102,7 @@ function runPHP(req,res,url,requested,name,send){
   });
   req.pipe(child.stdin);
   child.on('close',code=>{
+    phpChildren.delete(child);
     clearTimeout(timer);if(failed)return;
     const output=Buffer.concat(stdout);
     if(!output.length)return send(500,Buffer.concat(stderr).toString()||`php-cgi exited with code ${code}`);
@@ -175,6 +179,7 @@ server.listen(port,'127.0.0.1',()=>{
 polling=setTimeout(poll,850);polling.unref();
 function stop(){
   clearTimeout(polling);
+  for(const child of phpChildren)child.kill();
   for(const client of clients)client.end();
   server.close(()=>process.exit(0));server.closeAllConnections();
 }

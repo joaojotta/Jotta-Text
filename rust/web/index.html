@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jotta Text</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1b1b1b; color: #eee; font: 16px system-ui, sans-serif; }
+  @font-face { font-family: Rubik; src: url('./assets/rubik.ttf'); font-weight: 300 900; }
+  .jotta-dialog { box-sizing: border-box; background: var(--jotta-surface, #242529); color: var(--jotta-text, #d8d8df); border: 1px solid var(--jotta-line, #35363b); border-radius: 10px; padding: 24px; font: 14px Rubik, sans-serif; width: min(460px, calc(100vw - 32px)); }
+  .jotta-dialog::backdrop { background: #0009; }
+  .jotta-dialog h2 { font-size: 18px; font-weight: 600; margin: 0 0 18px; }
+  .jotta-dialog input { box-sizing: border-box; background: var(--jotta-input, #292a2e); color: inherit; border: 1px solid var(--jotta-line, #35363b); border-radius: 5px; padding: 8px; max-width: 100%; font: inherit; }
+  .jotta-dialog button { background: var(--jotta-raised, #303137); color: inherit; border: 0; border-radius: 6px; padding: 9px 14px; margin: 12px 8px 0 0; font: inherit; cursor: pointer; }
+  .jotta-dialog button[type=submit] { background: var(--jotta-accent, #ffc107); color: #1b1b1b; }
+  .jotta-dialog [role=alert] { color: var(--jotta-accent, #ffc107); }
+  canvas { display: block; width: 100%; height: 100%; }
+  body { display: flex; }
+  #workbench { flex: 1; min-width: 0; height: 100%; position: relative; }
+  #preview-panel { position: relative; display: flex; flex-direction: column; width: 44vw; min-width: 280px; max-width: 75vw; height: 100%; border-left: 1px solid var(--jotta-line, #35363b); background: var(--jotta-surface, #242529); color: var(--jotta-text, #d8d8df); font: 13px Rubik, sans-serif; }
+  #preview-panel[hidden] { display: none; }
+  #preview-panel header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 7px 10px; border-bottom: 1px solid var(--jotta-line, #35363b); }
+  #preview-panel header strong { margin-right: auto; font-size: 13px; }
+  #preview-panel button, #preview-panel .asset-picker { cursor: pointer; border: 0; border-radius: 4px; background: var(--jotta-raised, #303137); color: inherit; padding: 5px 8px; font: inherit; }
+  #preview-panel input { display: none; }
+  #preview-address, #preview-status { padding: 5px 10px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #preview-address { border-bottom: 1px solid var(--jotta-line, #35363b); }
+  #preview-status { border-top: 1px solid var(--jotta-line, #35363b); }
+  #preview-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: white; }
+  #preview-resize { position: absolute; inset: 0 auto 0 -3px; width: 6px; cursor: col-resize; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; padding: 2rem; }
+  #loading[hidden] { display: none; }
+</style>
+<div id="workbench"><canvas id="editor" aria-label="Jotta Text editor"></canvas>
+<div id="loading" role="status">Loading Jotta Text…</div></div>
+<aside id="preview-panel" aria-label="Web Preview" hidden>
+  <div id="preview-resize" aria-label="Resize Web Preview" role="separator" aria-orientation="vertical"></div>
+  <header><strong>Web Preview</strong><button id="reload-preview" type="button">Reload</button>
+    <label class="asset-picker">Import folder<input id="preview-assets" type="file" webkitdirectory multiple></label>
+    <button id="close-preview" type="button" aria-label="Close Web Preview">Close</button></header>
+  <div id="preview-address"></div>
+  <iframe id="preview-frame" title="Web Live Preview" sandbox="allow-scripts allow-modals"></iframe>
+  <div id="preview-status" role="status"></div>
+</aside>
+<script type="module">
+  const notice = document.getElementById('loading');
+  // Keep the hidden text-input element's native undo history from inserting
+  // old text when Rust handles undo/redo. Leave ordinary dialog inputs alone.
+  document.addEventListener('keydown', event => {
+    const target = event.target;
+    if ((target === document.getElementById('editor') || target?.matches?.('input[data-jotta-editor]'))
+        && (event.ctrlKey || event.metaKey) && !event.altKey
+        && ['n', 'w', 'z', 'y', 'f', 'h', '+', '=', '-'].includes(event.key.toLowerCase())) event.preventDefault();
+  }, {capture: true});
+  window.addEventListener('beforeunload', event => {
+    if (window.jottaTextDirty) { event.preventDefault(); event.returnValue = ''; }
+  });
+  try {
+    const {default: init, WebHandle} = await import('./pkg/jotta_text.js');
+    await init();
+    const editor = new WebHandle();
+    await editor.start(document.getElementById('editor'));
+    document.querySelector('body > input[type="text"][autocapitalize]')?.setAttribute('data-jotta-editor', '');
+    window.jottaText = editor;
+    window.jottaTextReady = true;
+    notice.hidden = true;
+    document.getElementById('editor').focus();
+  } catch (error) {
+    notice.textContent = `Could not start Jotta Text: ${error.message || error}. Serve the complete build over HTTP and enable WebGL2.`;
+    console.error(error);
+  }
+</script>
+</html>

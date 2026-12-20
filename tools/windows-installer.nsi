@@ -1,7 +1,7 @@
 ; Per-user Windows installer for Jotta Text; no administrator access is needed.
 ; tools/package-windows-installer.py copies this script next to the generated
 ; install-files.nsh and uninstall-files.nsh lists and defines VERSION, OUTFILE
-; and SIZE_KB. Settings stay in %APPDATA%\JottaText, outside the install folder,
+; and SIZE_KB. Settings stay in %APPDATA%\io.github.joaojotta.JottaText\data, outside the install folder,
 ; so upgrades and uninstalls keep them unless the user asks otherwise.
 Unicode true
 ManifestDPIAware true
@@ -15,7 +15,7 @@ RequestExecutionLevel user
 !define WEBSITE "https://github.com/joaojotta/Jotta-Text"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\JottaText"
 !define SETTINGS_KEY "Software\JottaText"
-!define SETTINGS_DIR "$APPDATA\JottaText"
+!define SETTINGS_DIR "$APPDATA\io.github.joaojotta.JottaText\data"
 
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"

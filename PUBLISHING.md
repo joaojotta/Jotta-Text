@@ -1,64 +1,25 @@
-# Publish Jotta Text on GitHub
+# Publishing Jotta Text
 
-The current release is **0.7.2**. Suggested repository name: **jotta-text**.
+v0.8.0 is the main Rust application, named Jotta Text on every platform.
+`VERSION`, the Cargo workspace version, changelog heading and any v-prefixed tag
+must agree. Every package is built from the same commit.
 
-## Prepare the source
+The build workflow checks Rust, runs real Chromium/Firefox editing tests, verifies
+Flatpak UI/recovery/migration, and produces five main packages with checksums:
 
-From this project directory:
+- Linux AppImage
+- Linux Flatpak (`io.github.joaojotta.JottaText`)
+- Windows portable ZIP
+- Windows per-user installer
+- Browser ZIP
 
-```bash
-python3 tools/package-source.py
-```
+No C/Lua package is published as the main v0.8.0 release. Explicit legacy recipes
+remain for reference and screenshot comparisons.
 
-This creates `dist/JottaText-0.7.2-source.zip` and its SHA-256 checksum. Extract
-it to a new directory and open a terminal in the extracted folder. The archive
-includes the application source, engine patch, dependency locks, fonts, icons,
-attribution, tests and GitHub Actions workflow. Downloaded dependencies, build
-outputs, Git metadata and local configuration are excluded.
+A successful push to main (or a v-prefixed tag) publishes a GitHub Release only
+when that version does not already exist. Existing tags must point at the same
+commit. Check package tests and release notes before pushing. The workflow retains
+exactly five checksum files and verifies each before publishing.
 
-## Create the repository
-
-In Jotta Text, enable **GitHub trial** in Settings, then open **Tools → GitHub
-(experimental)…**. Sign in, choose the extracted source folder, create/select an
-empty `jotta-text` repository, and choose **Connect folder → Sync now**. The app
-sets up Git and the remote for you. The commands below are a terminal alternative.
-
-Create an empty repository named `jotta-text` in your GitHub account, without
-adding a README or other initial files. In the extracted source directory, run:
-
-```bash
-git init -b main
-git add .
-git commit -m "Initial Jotta Text 0.7.2 source"
-git remote add origin https://github.com/joaojotta/jotta-text.git
-git push -u origin main
-```
-
-Use your configured GitHub credentials when Git requests authentication.
-The existing `.gitignore` keeps later builds and dependency downloads out of Git.
-Run `python3 tools/check-source.py` before syncing to check that required source
-files are present and no local clone has been added as an unconfigured submodule.
-Keep `.gitattributes` in the repository so Windows checks out patches with LF
-line endings.
-Third-party source and asset license notices are preserved in the source and
-redistributable packages; see [Credits and licenses](README.md#credits-and-licenses).
-
-## Build the downloadable packages
-
-After the push, **Actions → Build Jotta Text** builds and tests the Flatpak,
-AppImage, Windows installer, Windows portable ZIP and browser ZIP. Every run keeps them in its
-**Artifacts** section.
-
-## Publish a release
-
-Update `VERSION` and add a matching `## Jotta Text v<version> — <date>` entry to
-`CHANGELOG.md`, then push to `main`. When every job passes, the **release** job
-creates the `v<version>` tag on that commit and publishes a GitHub Release with
-all five packages, their checksums and that changelog entry as release notes.
-You do not need to create the tag yourself.
-
-A push that keeps an already released `VERSION` is built and tested but not
-published again. Pushing a `v<version>` tag by hand still works; it must match
-`VERSION`. CI does not deploy the browser edition to a web server. Build commands
-for local development are in [README.md](README.md),
-[BUILD_UBUNTU.md](BUILD_UBUNTU.md) and [BUILD_WINDOWS.md](BUILD_WINDOWS.md).
+Local builds do not install applications, upload files or create releases.
+See BUILD_UBUNTU.md and BUILD_WINDOWS.md for build/install commands.

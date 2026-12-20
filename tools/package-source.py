@@ -8,10 +8,11 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ('.gitignore', '.gitattributes', '.editorconfig', 'README.md', 'BUILD_UBUNTU.md', 'BUILD_WINDOWS.md',
          'PUBLISHING.md', 'GITHUB_TRIAL.md', 'CHANGELOG.md', 'VERSION',
+         'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml',
          'vendor/litefront/tooling/package.json',
          'vendor/litefront/tooling/package-lock.json')
 DIRECTORIES = ('.github', 'docs', 'example', 'flatpak', 'fonts', 'icons', 'profile',
-               'scripts', 'tests', 'tools', 'web')
+               'scripts', 'tests', 'tools', 'web', 'rust')
 
 def main():
     version = (ROOT / 'VERSION').read_text().strip()

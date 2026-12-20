@@ -1,4 +1,5 @@
 dist/
+/target/
 # Local clone of this project; it is not a source dependency or submodule.
 /Jotta-Text/
 .agents/

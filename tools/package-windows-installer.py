@@ -15,7 +15,8 @@ import sys
 ROOT=Path(__file__).resolve().parent.parent
 out=Path(sys.argv[1]).resolve()
 version=(ROOT/'VERSION').read_text().strip()
-setup=out.parent/f'JottaText-{version}-windows-x64-setup.exe'
+brand='JottaText-Legacy' if out.name.startswith('JottaText-Legacy-') else 'JottaText'
+setup=out.parent/f'{brand}-{version}-windows-x64-setup.exe'
 stage=out.parent/'windows-installer'
 shutil.rmtree(stage,ignore_errors=True)
 stage.mkdir()
@@ -51,7 +52,8 @@ uninstall.extend(f'RMDir {quote(target(directory))}'
 (stage/'install-files.nsh').write_text('\n'.join(install)+'\n',encoding='utf-8')
 (stage/'uninstall-files.nsh').write_text('\n'.join(uninstall)+'\n',encoding='utf-8')
 shutil.copy2(ROOT/'tools/windows-installer.nsi',stage/'installer.nsi')
-shutil.copy2(ROOT/'vendor/lite-xl/resources/icons/icon.ico',stage/'app.ico')
+from PIL import Image
+Image.open(ROOT/'profile/assets/app-icons/jotta-text-256.png').save(stage/'app.ico',format='ICO',sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
 
 size_kb=sum((out/relative).stat().st_size for relative in files)//1024
 makensis=shlex.split(os.environ.get('MAKENSIS','makensis'))

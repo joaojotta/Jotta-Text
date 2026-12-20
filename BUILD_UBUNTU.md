@@ -1,103 +1,57 @@
-# Build Jotta Text v0.7.2 on Ubuntu
+# Build Jotta Text on Linux
 
-Build tools are needed on the developer's machine. The resulting application
-bundles its editor features, formatter, language servers and Node runtime.
-Users do not install plugins or run a profile setup after installation.
-
-## Native application
+v0.8.0 uses Rust for the main desktop and browser application. Install the pinned
+Rust 1.92.0 toolchain from `rust-toolchain.toml`, a C linker, pkg-config and
+X11/Wayland development headers. Build scripts use a project-local toolchain in
+`dist/rust-cargo`/`dist/rust-toolchain` when available.
+Install Node.js/npm as build prerequisites for the locked Prettier libraries.
+The build bundles a pinned Node runtime for desktop users.
 
 ```bash
-sudo apt update
-sudo apt install -y build-essential pkg-config git python3 python3-pil librsvg2-bin nodejs npm meson ninja-build \
-  libsdl2-dev libfreetype6-dev libharfbuzz-dev libpcre2-dev libglib2.0-dev librsvg2-dev libwebp-dev libtiff-dev
+bash scripts/check-rust.sh
 bash scripts/build-native.sh
-bash scripts/run-native.sh
+./dist/native/bin/jotta-text
 ```
-
-The native launcher is `dist/native/bin/jotta-text` (`jottaxl` and `litefront` remain aliases). Keep the `dist/native`
-directory together. The first build downloads pinned source dependencies and a
-checksum-verified Node runtime. Subsequent builds can use
-`bash scripts/build-native.sh --offline` with the populated dependency cache.
-
-Lua is built from the pinned Meson source dependency and linked into the editor.
-The build does not depend on a distribution Lua library exporting every symbol
-needed by the editor's native API.
-
-The desktop must provide `xdg-desktop-portal` and a backend appropriate to the
-desktop, such as `xdg-desktop-portal-gnome`, `xdg-desktop-portal-kde` or
-`xdg-desktop-portal-gtk`, for native file and folder dialogs.
-
-## AppImage
-
-With the native prerequisites above installed:
-
-```bash
-bash scripts/build-appimage.sh
-# Output: dist/JottaText-0.7.2-x86_64.AppImage (or aarch64 on that architecture)
-python3 tests/test-appimage.py
-```
-
-The first build downloads checksum-verified packaging tools. Later builds can
-use `bash scripts/build-appimage.sh --offline`. The script does not install any
-packages or the application. Run the output directly, or prefix it with
-`APPIMAGE_EXTRACT_AND_RUN=1` on systems without FUSE. Build on the oldest
-distribution you intend to support: the AppImage inherits the glibc requirements
-of the build machine's native libraries.
 
 ## Flatpak
 
-Prepare the build tools and SDK/runtime separately (one-time setup):
+Install Flatpak, Flatpak Builder, Python 3.11+ and the SDK/runtime once:
 
 ```bash
-sudo apt install -y flatpak flatpak-builder git meson python3 python3-pil librsvg2-bin nodejs npm
-flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+rustup toolchain install 1.92.0 --profile minimal
 ```
 
-Build the distributable bundle:
+Then build, verify, install and run:
 
 ```bash
 bash scripts/build-flatpak.sh
-# Output: dist/JottaText-0.7.2-x86_64.flatpak
-# Checksum: dist/JottaText-0.7.2-x86_64.flatpak.sha256
+python3 tests/test-rust-flatpak.py --gui
+flatpak install --user --or-update ./dist/JottaText-0.8.0-x86_64.flatpak
+flatpak run io.github.joaojotta.JottaText
 ```
 
-The script checks that the Freedesktop 25.08 SDK/runtime are already available,
-downloads source and build dependencies on the host, compiles the application,
-and exports the `.flatpak` bundle. It never installs the application or build
-prerequisites, and never changes Flatpak remotes. A missing SDK/runtime stops
-the build with a message pointing to these prerequisites. Downloads are disabled
-inside the compilation sandbox.
+The official app ID replaces the former C/Lua Flatpak. Existing C/Lua data stays
+in its original config directory. Rust Preview recovery/preferences are imported
+read-only on the first main-version run. Close running editor windows before
+updating so two versions do not write the same main-version state.
 
-Install a newly built bundle, or update an existing installation:
+Subsequent builds accept `--offline` after compiler/crates are cached. Compilation
+and tests run inside the SDK; no Rust SDK extension or host installation changes
+are needed. The output has a SHA-256 checksum beside it.
+
+## AppImage and browser
 
 ```bash
-flatpak install --user --or-update ./dist/JottaText-0.7.2-x86_64.flatpak
+bash scripts/build-appimage.sh
+./dist/JottaText-0.8.0-x86_64.AppImage
+bash scripts/build-web.sh
+python3 -m http.server 8080 --directory dist/web
 ```
 
-Rebuild the Flatpak after source changes; rebuilding the native app leaves the
-Flatpak bundle unchanged. Reinstalling the same bundle contains the same code.
-Close Jotta Text and reopen it after updating. The build prints the packaged version
-and checks it against `VERSION` before producing the bundle.
+AppImage release builds run on Ubuntu 22.04 to keep the glibc floor consistent.
+AppImages built on newer distributions inherit their system-library requirements.
+The web build needs wasm-bindgen-cli matching Cargo.lock (currently 0.2.130).
 
-All features are placed under `/app/share/lite-xl`, with the dialog helper in
-`/app/bin`. The application does not load user plugins, native modules or Lua
-configuration from `~/.var/app/io.github.joaojotta.JottaText/config/litefront`. Existing
-files there may be kept; they are ignored. Session files and notes remain stored
-in that directory. No host-spawn permission or host Node installation is needed.
-
-The new application ID installs alongside JottaXL. On first launch, if the new
-settings directory is absent, the launcher copies
-`~/.var/app/dev.jottaxl.JottaXL/config/litefront` into the new sandbox, preserving
-settings, folders and document recovery. Existing new settings take priority;
-the old sandbox is never removed or modified.
-
-The app retains home-directory access for source projects and network access for
-the local browser preview. Run build scripts without `sudo`.
-
-## Verification
-
-Run the [development checks](docs/DEVELOPMENT.md#development-checks) after a native build. The automated checks cover
-startup, themes/menus, the bundled formatter and Markdown renderer, system-dialog
-responses, and the localhost preview. A manual desktop pass is still useful for
-checking appearance and the host's actual GNOME/KDE chooser.
+See [the migration guide](docs/RUST_TRANSITION.md) for remaining feature work.
+C/Lua recipes are explicitly named `scripts/build-legacy-*.sh`.

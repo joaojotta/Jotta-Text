@@ -10,6 +10,8 @@ and are distributed under the included SIL Open Font License.
 The default full Rubik and JetBrains Mono variable families are supplied by the
 project in fonts/ and bundled under assets/fonts/supplied/, including their
 upright and italic files.
+JetBrains Mono's copyright notice and SIL Open Font License are included in
+`licenses/JetBrainsMono-OFL.txt` and in the Rust Flatpak's license notices.
 
 Interface dimensions and the Jotta Dark/Light syntax palettes are adapted from
 the same reference project's src/style.css and src/syntax-themes.js.

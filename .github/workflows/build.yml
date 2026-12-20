@@ -55,11 +55,16 @@ jobs:
         # SC1007: `CDPATH= cd` deliberately clears CDPATH for one command.
         run: shellcheck --severity=warning --exclude=SC1007 scripts/*.sh scripts/*-launcher
 
-  appimage:
+  rust:
     needs: version
-    # Build on the older supported runner to avoid inheriting Arch's glibc floor.
-    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -68,61 +73,77 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Install native prerequisites
+      - run: python -m pip install Pillow==12.0.0
+      - name: Install Linux window-system headers
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config librsvg2-bin libsdl2-dev libfreetype6-dev libharfbuzz-dev libpcre2-dev libglib2.0-dev librsvg2-dev libwebp-dev libtiff-dev
-          python -m pip install $PIP_PACKAGES
+          sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.92.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
       - uses: actions/cache@v6
         with:
           path: |
-            vendor/litefront/node
-            vendor/litefront/github-cli
-            vendor/litefront/tooling/node_modules
-            vendor/litefront/features
-            vendor/litefront/libraries
-            vendor/litefront/sources
-            vendor/lite-xl/subprojects/packagecache
-            vendor/appimage-tools
-          key: appimage-${{ runner.os }}-${{ hashFiles('tools/dependencies.lock.json', 'tools/github-cli.lock.json', 'tools/appimage-tools.lock.json', 'tools/lite-xl-files.json', 'vendor/litefront/tooling/package-lock.json') }}
+            ~/.cargo/registry
+            ~/.cargo/git
+            dist/rust-target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Check and test the primary desktop and browser code
+        run: bash scripts/check-rust.sh
+      - name: Build native Jotta Text
+        run: bash scripts/build-rust.sh
       - name: Build AppImage
-        run: bash scripts/build-appimage.sh
-      - name: Test packaged AppImage
-        run: python tests/test-appimage.py
-      - name: Preserve AppImage startup diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: JottaText-${{ needs.version.outputs.version }}-AppImage-diagnostics
-          path: |
-            dist/test-results/appimage/
-            dist/native-build/meson-logs/meson-log.txt
-            dist/JottaText-*.AppImage
-          if-no-files-found: warn
-      - name: Test native file dialog against a mock desktop portal
+        if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y python3-gi dbus
-          cc -Wall -Wextra -Werror tools/native/file-dialog.c -o dist/portal-helper $(pkg-config --cflags --libs gio-2.0)
-          dbus-run-session -- /usr/bin/python3 tests/test-portal.py dist/portal-helper
-      - name: Test cursor recovery and real language completion
+          bash scripts/build-appimage.sh
+          python tests/test-main-packages.py --appimage
+      - name: Build Windows ZIP and installer
+        if: runner.os == 'Windows'
         run: |
-          python tests/test-build-tools.py
-          python tests/test-engine-patch.py
-          python tests/test-session.py
-          python tests/test-recovery.py
-          python tests/test-completion.py
-      - name: Test browser Lua adapters
-        run: python tests/test-browser-profile.py
-      - name: Test optional GitHub trial
+          choco install nsis --yes --no-progress
+          export PATH="/c/Program Files (x86)/NSIS:$PATH"
+          bash scripts/build-windows.sh
+          python tests/test-main-packages.py --windows
+      - name: Build the browser edition
+        if: runner.os == 'Linux'
         run: |
-          node --test tests/test-github-trial.mjs tests/test-github-setup.mjs
-          python tests/test-github-trial.py
+          binding_version="$(python -c "import tomllib; print(next(p['version'] for p in tomllib.load(open('Cargo.lock','rb'))['package'] if p['name']=='wasm-bindgen'))")"
+          cargo install wasm-bindgen-cli --version "$binding_version" --locked
+          bash scripts/build-web.sh
+          npm install --prefix dist/browser-test --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          dist/browser-test/node_modules/.bin/playwright install --with-deps chromium firefox
+          node tests/test-rust-web.mjs chromium
+          node tests/test-rust-web.mjs firefox
+          node tests/test-rust-preview-web.mjs chromium
+          node tests/test-rust-preview-web.mjs firefox
+          node tests/test-rust-project-search.mjs chromium
+          node tests/test-rust-project-search.mjs firefox
+          node --test tests/test-preview.mjs
       - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
         with:
           name: JottaText-${{ needs.version.outputs.version }}-AppImage-x86_64
           path: |
             dist/JottaText-*.AppImage
             dist/JottaText-*.AppImage.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: JottaText-${{ needs.version.outputs.version }}-Web
+          path: |
+            dist/JottaText-*-web.zip
+            dist/JottaText-*-web.zip.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: JottaText-${{ needs.version.outputs.version }}-Windows
+          path: |
+            dist/JottaText-*-windows-x64-portable.zip
+            dist/JottaText-*-windows-x64-portable.zip.sha256
+            dist/JottaText-*-windows-x64-setup.exe
+            dist/JottaText-*-windows-x64-setup.exe.sha256
           if-no-files-found: error
 
   flatpak:
@@ -137,126 +158,42 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Install build tools and Flatpak SDK
+      - name: Install tools and Flatpak SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder ninja-build librsvg2-bin
+          sudo apt-get install -y flatpak flatpak-builder ninja-build librsvg2-bin xvfb xauth libxtst6
           python -m pip install $PIP_PACKAGES
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
-      - name: Build Flatpak
+      - name: Build the original UI reference
+        run: bash scripts/build-legacy-flatpak.sh
+      - name: Install pinned Rust compiler
+        run: rustup toolchain install 1.92.0 --profile minimal
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: rust-flatpak-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Build main Jotta Text Flatpak
         run: bash scripts/build-flatpak.sh
-      - name: Test packaged session and editing features
+      - name: Test the primary package
         run: |
-          dbus-run-session -- python tests/test-startup.py --flatpak-build dist/build
-          dbus-run-session -- python tests/test-workspace-session.py --flatpak-build dist/build
-          dbus-run-session -- python tests/test-session.py --flatpak-build dist/build
-          dbus-run-session -- python tests/test-completion.py --flatpak-build dist/build
-          dbus-run-session -- python tests/test-editing.py --flatpak-build dist/build
-          dbus-run-session -- python tests/test-github-trial.py --flatpak-build dist/build
+          xvfb-run -a dbus-run-session -- python tests/test-rust-flatpak.py --gui
+          xvfb-run -a dbus-run-session -- python tests/test-main-migration.py --flatpak-build dist/build
+          xvfb-run -a dbus-run-session -- python tests/test-rust-workbench.py --flatpak-build dist/build --reference-build dist/legacy-build --exercise-preferences --exercise-fonts --exercise-warnings --exercise-zoom --exercise-editing --exercise-preview --exercise-project-search
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Workbench-appearance-${{ needs.version.outputs.version }}
+          path: dist/visual-parity/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
           name: JottaText-${{ needs.version.outputs.version }}-Flatpak-x86_64
           path: |
-            dist/JottaText-*.flatpak
-            dist/JottaText-*.flatpak.sha256
-          if-no-files-found: error
-
-  windows:
-    needs: version
-    runs-on: windows-2022
-    timeout-minutes: 60
-    env:
-      # Read and write tool/test files as UTF-8 instead of the cp1252 locale default.
-      PYTHONUTF8: "1"
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            git patch
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-meson
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-python
-            mingw-w64-ucrt-x86_64-python-pillow
-            mingw-w64-ucrt-x86_64-nodejs
-            mingw-w64-ucrt-x86_64-SDL2
-            mingw-w64-ucrt-x86_64-freetype
-            mingw-w64-ucrt-x86_64-harfbuzz
-            mingw-w64-ucrt-x86_64-pcre2
-            mingw-w64-ucrt-x86_64-librsvg
-            mingw-w64-ucrt-x86_64-libwebp
-            mingw-w64-ucrt-x86_64-libtiff
-            mingw-w64-ucrt-x86_64-nsis
-      - name: Check Node and npm build tools
-        run: python tests/test-build-tools.py
-      - name: Build portable Windows ZIP and installer
-        run: bash scripts/build-windows.sh
-      - name: Test portable ZIP and installer with MSYS2 removed from runtime PATH
-        run: |
-          python tests/test-engine-patch.py
-          python tests/test-windows.py
-      - uses: actions/upload-artifact@v7
-        with:
-          name: JottaText-${{ needs.version.outputs.version }}-Windows-x64-portable
-          path: |
-            dist/JottaText-*-windows-x64-portable.zip
-            dist/JottaText-*-windows-x64-portable.zip.sha256
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: JottaText-${{ needs.version.outputs.version }}-Windows-x64-setup
-          path: |
-            dist/JottaText-*-windows-x64-setup.exe
-            dist/JottaText-*-windows-x64-setup.exe.sha256
-          if-no-files-found: error
-
-  web:
-    needs: version
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build librsvg2-bin
-          python -m pip install $PIP_PACKAGES
-      - uses: emscripten-core/setup-emsdk@v15
-        with:
-          version: '4.0.23'
-          actions-cache-folder: emsdk-cache
-      - name: Build WebAssembly browser edition
-        run: bash scripts/build-web.sh
-      - name: Test browser workers and file imports
-        run: node --test tests/test-web.mjs
-      - name: Install browser test tooling
-        run: |
-          npm install --prefix dist/browser-test --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          dist/browser-test/node_modules/.bin/playwright install --with-deps chromium firefox
-      - name: Test the compiled editor in Chromium
-        run: node tests/test-web-browser.mjs chromium
-      - name: Test the compiled editor in Firefox
-        run: node tests/test-web-browser.mjs firefox
-      - uses: actions/upload-artifact@v7
-        with:
-          name: JottaText-${{ needs.version.outputs.version }}-Web
-          path: |
-            dist/JottaText-*-web.zip
-            dist/JottaText-*-web.zip.sha256
+            dist/JottaText-${{ needs.version.outputs.version }}-x86_64.flatpak
+            dist/JottaText-${{ needs.version.outputs.version }}-x86_64.flatpak.sha256
           if-no-files-found: error
 
   # Publish a GitHub Release with every package whenever a successful push to
@@ -266,7 +203,7 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [version, lint, appimage, flatpak, windows, web]
+    needs: [version, lint, rust, flatpak]
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     permissions:

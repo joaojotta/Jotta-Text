@@ -1,5 +1,61 @@
 # Changelog
 
+## Jotta Text v0.8.0 — 2026-12-20
+
+- Enable Search Project from the sidebar, Tools menu, command palette and
+  Ctrl+Shift+F. Search unopened files and unsaved project edits on desktop
+  and in imported browser folders. Results show the relative path, line,
+  column and highlighted match. Clicking a result selects it in the editor.
+- Restore Web Live Preview from the sidebar, Tools menu and Ctrl+Alt+P;
+  Ctrl+Alt+Shift+P stops it. Desktop uses the default browser and a local server,
+  reloads disk changes and overlays unsaved HTML/CSS/JavaScript without saving.
+  Browser preview uses a resizable sandbox beside the editor, with folder import,
+  cached assets, relative links and static fetch requests. Saved PHP preview
+  requires a native system `php-cgi`; it is not bundled in Flatpak or web builds.
+- Restore bundled Prettier formatting from the toolbar, Tools menu and
+  Ctrl+Alt+Shift+F for JavaScript/JSX, TypeScript/TSX, JSON, HTML/Vue, CSS/SCSS/Less,
+  Markdown, YAML and PHP. Format unsaved text without writing files, preserve
+  BOM/line endings/indentation, undo in one step, cancel active jobs and reject
+  results for closed or changed documents. The browser uses a local worker.
+- Use a compact VS Code-style Find/Replace widget at the editor’s top right,
+  with themed inputs,
+  live highlights for all matches, current-match outline, wrapped navigation,
+  match counts, case/regex choices and Replace All. Preserve Unicode positions,
+  wrapped text and inline color-square spacing. Replacement is undoable.
+- Ctrl+scroll over the editor and Ctrl++ / Ctrl+- zoom the editor text while
+  keeping menus, tabs, sidebars and dialogs at their existing size. Ctrl+= also
+  increases the code font; the chosen size is saved in Preferences.
+- Make Rust the primary Jotta Text implementation for Linux, Windows and web.
+  Use the official `io.github.joaojotta.JottaText` identity, `jotta-text` executable
+  and standard package names. Main release CI builds the Flatpak, AppImage,
+  Windows portable ZIP/installer and browser ZIP from the Rust application.
+- Preserve the familiar v0.7.2 workbench: Rubik and JetBrains Mono fonts, original
+  icons and color schemes, menu/action bars, explorer, tabs, minimap, status bar,
+  Preferences and branded About card with Copy Details.
+- Restyle unsaved-file and quit warnings with theme colors, typography, spacing,
+  an accent icon and matching buttons. Escape/Enter safely cancel; editor and
+  menu shortcuts cannot interfere while a warning is open.
+- Add Unicode editing, bounded rope-backed undo/redo, atomic desktop saves,
+  multiple files and independent unsaved recovery. Existing tabs are focused
+  without overwriting edits; new files append on the right. Browser imports
+  and downloads use browser APIs. Preserve UTF-8 BOM and line endings.
+- Add desktop project browsing, basic syntax colors, find/replace, outline,
+  line numbers, current-line highlighting and minimap. Preferences supports
+  installed fonts, previews, theme color editing, dragging/resizing, spacing
+  down to 1.0, inline CSS color squares and scroll past end. Preferred line width
+  has Off, and entering 0 hides the guide.
+- Import former Rust Preview settings/recovery on the first main-version run
+  without modifying the source. Keep C/Lua config/recovery intact; Lua sessions
+  are not imported. Browser recovery storage keys remain compatible.
+- Save Language Servers and General choices. Restore folders controls automatic
+  project reopening; Reset section affects its own page. Language servers,
+  GitHub integration, Markdown previews, translations and media
+  support are still being migrated and are identified accordingly.
+- Add desktop/browser tests, migration checks, real warning/Preferences tests
+  and package identity/license/checksum validation. Files and recovery retain
+  a 2 MiB limit; the current full-document layout does not claim large-file
+  performance parity. C/Lua recipes remain explicitly named legacy references.
+
 ## Jotta Text v0.7.2 — 2026-12-19
 
 - Opening a file focuses its existing tab, including in another editor pane,
