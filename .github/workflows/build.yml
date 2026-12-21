@@ -155,17 +155,29 @@ jobs:
           cargo install wasm-bindgen-cli --version "$binding_version" --locked
           bash scripts/build-web.sh
           python tests/test-main-packages.py --web
-      - name: Test editor, preview and project search in Chromium and Firefox
+      - name: Install browsers and software rendering dependencies
         run: |
           npm install --prefix dist/browser-test --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
           dist/browser-test/node_modules/.bin/playwright install --with-deps chromium firefox
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+      - name: Test editor, preview and project search in Chromium
+        run: |
           node tests/test-rust-web.mjs chromium
-          node tests/test-rust-web.mjs firefox
           node tests/test-rust-preview-web.mjs chromium
-          node tests/test-rust-preview-web.mjs firefox
           node tests/test-rust-project-search.mjs chromium
-          node tests/test-rust-project-search.mjs firefox
-          node --test tests/test-preview.mjs
+      - name: Test editor, preview and project search in Firefox
+        # Firefox needs a display for Mesa to provide WebGL on GPU-less runners.
+        env:
+          JOTTA_FIREFOX_HEADED: '1'
+          GDK_BACKEND: x11
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          xvfb-run -a node tests/test-rust-web.mjs firefox
+          xvfb-run -a node tests/test-rust-preview-web.mjs firefox
+          xvfb-run -a node tests/test-rust-project-search.mjs firefox
+      - name: Test the preview server
+        run: node --test tests/test-preview.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: JottaText-${{ needs.version.outputs.version }}-Web

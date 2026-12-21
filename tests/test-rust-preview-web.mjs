@@ -2,18 +2,12 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import {existsSync} from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {launchBrowser, waitForEditor} from './rust-web-browser.mjs';
 import os from 'node:os';
 
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync('vendor/browser-tests')) {
-  process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('vendor/browser-tests');
-}
 const name = process.argv[2] || 'chromium';
-assert(['chromium', 'firefox'].includes(name), 'Choose chromium or firefox');
 const root = path.resolve(process.argv[3] || 'dist/web');
-const playwright = await import(pathToFileURL(path.resolve('dist/browser-test/node_modules/playwright/index.mjs')));
 const server = http.createServer(async (req, res) => {
   try {
     const requested = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -24,9 +18,7 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browser = await playwright[name].launch({headless: true, ...(name === 'chromium' ? {
-  channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-} : process.env.PLAYWRIGHT_FIREFOX_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_FIREFOX_EXECUTABLE_PATH} : {})});
+const browser = await launchBrowser(name);
 const page = await browser.newPage({viewport: {width: 1100, height: 760}});
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
@@ -80,7 +72,7 @@ async function edit(source) {
 }
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await page.waitForFunction(() => window.jottaTextReady);
+  await waitForEditor(page);
   const chooseFolder = page.waitForEvent('filechooser');
   await page.keyboard.press('Control+Shift+o');
   await (await chooseFolder).setFiles(site);
@@ -127,7 +119,7 @@ try {
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#preview-panel').isVisible(), false);
   await page.reload();
-  await page.waitForFunction(() => window.jottaTextReady);
+  await waitForEditor(page);
   await page.evaluate(async () => { const module=await import('./preview.js'); await module.restore_project(); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); });
   await editor().click({position:{x:350,y:43}});
   await page.keyboard.press('Control+Alt+p');

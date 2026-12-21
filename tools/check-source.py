@@ -26,7 +26,7 @@ REQUIRED=(
     'rust/app/src/migration.rs','rust/app/src/app/dialogs.rs',
     'rust/app/src/formatter.rs', 'rust/app/src/preview.rs',
     'rust/app/src/project_search.rs', 'rust/app/src/app/workbench/project_search.rs',
-    'tests/test-rust-project-search.mjs',
+    'tests/rust-web-browser.mjs', 'tests/test-rust-web.mjs', 'tests/test-rust-project-search.mjs',
     'rust/app/src/app/workbench/search.rs', 'tools/preview.mjs',
     'rust/formatter/core.js', 'rust/formatter/run.mjs', 'rust/formatter/worker.js',
     'tools/prepare-formatter.py',

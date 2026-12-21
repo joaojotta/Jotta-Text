@@ -166,6 +166,7 @@ packages only after feature and responsiveness checks support the switch.
 bash scripts/check-rust.sh
 cargo bench -p jotta-text-core --bench editing --locked
 
+bash scripts/build-web.sh
 npm install --prefix dist/browser-test --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
 dist/browser-test/node_modules/.bin/playwright install chromium firefox
 node tests/test-rust-web.mjs chromium
@@ -183,6 +184,21 @@ python3 tests/test-rust-workbench.py --flatpak-build dist/build --reference-buil
 
 # Exercise fonts, resizing, theme colors, display toggles and editor zoom on a private X11 display:
 xvfb-run -a python3 tests/test-rust-workbench.py --flatpak-build dist/build --reference-build dist/legacy-build --exercise-fonts --exercise-preferences --exercise-zoom --exercise-preview
+```
+
+On Linux runners without a display, Firefox can fail to initialize WebGL2.
+To reproduce the web workflow on Ubuntu, use Xvfb and Mesa for the Firefox
+tests after building the web app and installing Playwright.
+
+```bash
+sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl-mesa0
+(
+  set -e
+  export JOTTA_FIREFOX_HEADED=1 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+  xvfb-run -a node tests/test-rust-web.mjs firefox
+  xvfb-run -a node tests/test-rust-preview-web.mjs firefox
+  xvfb-run -a node tests/test-rust-project-search.mjs firefox
+)
 ```
 
 The appearance check captures dark/light workbenches, Preferences and About under
