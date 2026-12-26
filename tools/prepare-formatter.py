@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the locked Prettier engine shared by the Rust desktop and web apps."""
+"""Stage the locked Prettier and Emmet engines for desktop and web."""
 import argparse
 import importlib.util
 from pathlib import Path
@@ -23,6 +23,11 @@ def stage(destination, target="linux", offline=True):
     modules = ROOT / "vendor/litefront/tooling/node_modules"
     prettier = destination / "lib/prettier"
     (prettier / "plugins").mkdir(parents=True)
+    shutil.copy2(modules / "emmet/dist/emmet.es.js", destination / "lib/emmet.js")
+    shutil.copy2(modules / "emmet/LICENSE", destination / "lib/emmet-LICENSE")
+    for language in ["css", "html"]:
+        service = f"vscode-{language}-languageservice"
+        shutil.copy2(modules / service / "LICENSE.md", destination / f"lib/{service}-LICENSE.md")
     for name in ["standalone.mjs", "LICENSE", "THIRD-PARTY-NOTICES.md"]:
         shutil.copy2(modules / "prettier" / name, prettier / name.replace(".mjs", ".js"))
     for name in ["babel", "estree", "typescript", "html", "postcss", "markdown", "yaml"]:

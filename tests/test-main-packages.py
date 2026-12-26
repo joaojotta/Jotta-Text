@@ -34,6 +34,9 @@ if options.web or (check_all and web.is_file()):
         assert "pkg/jotta_text.js" in names
         assert "preview.js" in names
         assert "formatter/worker.js" in names
+        assert "formatter/emmet.js" in names
+        assert "formatter/lib/emmet.js" in names
+        assert "formatter/lib/emmet-LICENSE" in names
         assert "formatter/lib/prettier/LICENSE" in names
         assert "licenses/DEPENDENCIES.txt" in names
         assert not any("lite-xl." in name for name in names)
@@ -54,6 +57,7 @@ if options.windows:
         assert (folder / "share/jotta-text/licenses/DEPENDENCIES.txt").is_file()
         assert not any(folder.rglob("lite-xl.exe"))
         assert (folder / "share/jotta-text/formatter/node.exe").is_file()
+        assert (folder / "share/jotta-text/formatter/lib/emmet.js").is_file()
 if options.appimage:
     package = ROOT / f"dist/JottaText-{version}-x86_64.AppImage"
     verify_checksum(package)

@@ -78,7 +78,7 @@ impl Workbench {
                         3=>{heading(ui,"Files and folders",c);toggle(ui,"Show explorer",&mut draft.explorer_visible,c,true);number(ui,"Explorer width",&mut draft.explorer_width,140.0..=600.0,10.0,c);
                             toggle(ui,"Show hidden files",&mut draft.show_hidden,c,true);let mut icons=0;select(ui,"Explorer icon palette",&mut icons,&[(0,"Follow editor theme".into())],c);
                             note(ui,"Open a folder from the File menu to browse its files.",c);},
-                        4=>{heading(ui,"Language tools",c);note(ui,"Language-server support is still being migrated.",c);note(ui,"Your choices here are saved.",c);
+                        4=>{heading(ui,"Language tools",c);note(ui,"Ctrl+Space shows suggestions. Tab expands Emmet.",c);note(ui,"Language-server diagnostics and hover are pending.",c);
                             toggle(ui,"Show diagnostics",&mut draft.diagnostics,c,true);toggle(ui,"Show hover information",&mut draft.hover,c,true);
                             let mut completion=draft.completion_chars as f32;number(ui,"Completion trigger length",&mut completion,1.0..=8.0,1.0,c);draft.completion_chars=completion as usize;},
                         5=>{heading(ui,"Keyboard shortcuts",c);for index in [0,1,3]{for item in menu(index){if !item.key.is_empty(){let right=row(ui,item.text,34.0,c);ui.painter().text(right.left_center(),Align2::LEFT_CENTER,item.key,FontId::proportional(12.0),c.dim);}}}},

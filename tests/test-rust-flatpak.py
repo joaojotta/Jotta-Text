@@ -37,6 +37,14 @@ assert (share / 'Cargo.lock').read_bytes() == (ROOT / 'Cargo.lock').read_bytes()
 assert (share / 'formatter/node').is_file()
 assert (share / 'formatter/preview.mjs').read_bytes() == (ROOT / 'tools/preview.mjs').read_bytes()
 assert (share / 'formatter/NODE-LICENSE').is_file()
+assert (share / 'formatter/lib/emmet-LICENSE').is_file()
+invocation = ['flatpak', 'build', '--runtime', '--readonly', '--nofilesystem=host', str(build)]
+expanded = subprocess.run([*invocation, '/app/share/jotta-text/formatter/node',
+                           '/app/share/jotta-text/formatter/run.mjs'],
+                          input=json.dumps({'emmet':True, 'line':'ul>li*2', 'syntax':'html',
+                                            'indent':'  ', 'newline':'\n'})+'\n',
+                          check=True, capture_output=True, text=True, timeout=30)
+assert json.loads(expanded.stdout)['text'] == '<ul>\n  <li></li>\n  <li></li>\n</ul>'
 assert (share / 'formatter/lib/prettier/LICENSE').is_file()
 desktop = (files / f'share/applications/{APP_ID}.desktop').read_text()
 assert 'Name=Jotta Text' in desktop.splitlines()
@@ -65,7 +73,6 @@ with bundle.open('rb') as stream:
 checksum = Path(str(bundle) + '.sha256').read_text().split()
 assert checksum == [digest, bundle.name], 'Bundle checksum or portable filename mismatch'
 
-invocation = ['flatpak', 'build', '--runtime', '--readonly', '--nofilesystem=host', str(build)]
 result = subprocess.run([*invocation, '/app/bin/jotta-text', '--version'], check=True,
                         capture_output=True, text=True, timeout=30)
 assert result.stdout.strip() == f'Jotta Text {version}', result

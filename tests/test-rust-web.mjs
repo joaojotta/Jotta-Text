@@ -201,6 +201,47 @@ try {
   await page.waitForTimeout(1000);
   assert.equal((await session()).documents.at(-1).text, rawCode + ' // newer', 'late formatting overwrote newer edits');
   await page.screenshot({path: `dist/rust-preview-${name}.png`});
+  const expectText = text => page.waitForFunction(text => {
+    const state = JSON.parse(localStorage.getItem('jotta-rust-session-v1'));
+    return state?.documents[state.active]?.text === text;
+  }, text, {timeout: 15000});
+  await open('completion.js', 'console.');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText('lo');
+  await expectText('console.lo');
+  await page.keyboard.press('Tab');
+  await expectText('console.log');
+  await open('emmet.html', '');
+  await page.keyboard.insertText('ul>li.item$*2');
+  await expectText('ul>li.item$*2');
+  await page.keyboard.press('Tab');
+  const list = '<ul>\n  <li class="item1"></li>\n  <li class="item2"></li>\n</ul>';
+  await expectText(list);
+  await page.keyboard.insertText('🦀');
+  await expectText(list.replace('></li>', '>🦀</li>'));
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Control+z');
+  await expectText(list);
+  await page.keyboard.insertText('first');
+  await expectText(list.replace('></li>', '>first</li>'));
+  await open('emmet.css', 'm10');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Tab');
+  await expectText('margin: 10px;');
+  await open('starter.html', '!');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.press('Tab');
+  await saved(() => JSON.parse(localStorage.getItem('jotta-rust-session-v1'))?.documents.at(-1)?.text.startsWith('<!DOCTYPE html>'));
+  await page.keyboard.insertText('pt');
+  await page.keyboard.press('Tab');
+  await page.keyboard.insertText('Olá');
+  await page.keyboard.press('Tab');
+  await page.keyboard.insertText('here');
+  await saved(() => {
+    const text = JSON.parse(localStorage.getItem('jotta-rust-session-v1'))?.documents.at(-1)?.text;
+    return text?.includes('<html lang="pt">') && text.includes('<title>Olá</title>') && text.includes('<body>\n  here\n</body>');
+  });
+  console.log(`PASS (${name}): autocomplete, HTML/CSS Emmet, Unicode caret restoration`);
   assert.deepEqual(errors, []);
   console.log(`PASS (${name}): Rust/WASM editing, editor-only zoom, Unicode, undo/redo, import/export, recovery, formatting/cancel/stale results and themed Find/Replace All`);
 } catch (error) {

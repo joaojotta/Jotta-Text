@@ -11,6 +11,19 @@ const HISTORY_LIMIT: usize = 256;
 struct Snapshot {
     text: Rope,
     state: u64,
+    selection: Selection,
+}
+
+/// Directed Unicode character offsets. Moving the caret does not change history.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Selection {
+    pub anchor: usize,
+    pub caret: usize,
+}
+
+struct Edit {
+    before: Snapshot,
+    after: Snapshot,
 }
 
 pub struct Document {
@@ -23,8 +36,9 @@ pub struct Document {
     state: u64,
     next_state: u64,
     saved_state: Option<u64>,
-    undo: Vec<Snapshot>,
-    redo: Vec<Snapshot>,
+    selection: Selection,
+    undo: Vec<Edit>,
+    redo: Vec<Edit>,
     transaction: Option<bool>,
 }
 
@@ -39,6 +53,7 @@ impl Document {
             state: 0,
             next_state: 1,
             saved_state: Some(0),
+            selection: Selection::default(),
             undo: Vec::new(),
             redo: Vec::new(),
             transaction: None,
@@ -89,6 +104,22 @@ impl Document {
         Snapshot {
             text: self.text.clone(),
             state: self.state,
+            selection: self.selection,
+        }
+    }
+
+    pub fn selection(&self) -> Selection {
+        self.selection
+    }
+
+    pub fn select(&mut self, anchor: usize, caret: usize) {
+        let len = self.len_chars();
+        self.selection = Selection {
+            anchor: anchor.min(len),
+            caret: caret.min(len),
+        };
+        if self.transaction == Some(true) {
+            self.undo.last_mut().unwrap().after.selection = self.selection;
         }
     }
 
@@ -108,32 +139,47 @@ impl Document {
         if self.text.slice(range.clone()) == text {
             return false;
         }
-        if self.transaction != Some(true) {
-            if self.undo.len() == HISTORY_LIMIT {
-                self.undo.remove(0);
-            }
-            self.undo.push(self.snapshot());
-            if self.transaction.is_some() {
-                self.transaction = Some(true);
-            }
-        }
+        let before = (self.transaction != Some(true)).then(|| self.snapshot());
         self.redo.clear();
         self.text.remove(range.clone());
         self.text.insert(range.start, text);
         self.state = self.next_state;
         self.next_state += 1;
         self.flat.take();
+        let caret = range.start + text.chars().count();
+        self.selection = Selection {
+            anchor: caret,
+            caret,
+        };
+        let after = self.snapshot();
+        if let Some(before) = before {
+            if self.undo.len() == HISTORY_LIMIT {
+                self.undo.remove(0);
+            }
+            self.undo.push(Edit { before, after });
+            if self.transaction.is_some() {
+                self.transaction = Some(true);
+            }
+        } else {
+            self.undo.last_mut().unwrap().after = after;
+        }
         true
+    }
+
+    fn restore(&mut self, snapshot: &Snapshot) {
+        self.text = snapshot.text.clone();
+        self.state = snapshot.state;
+        self.selection = snapshot.selection;
+        self.transaction = None;
+        self.flat.take();
     }
 
     pub fn undo(&mut self) -> bool {
         let Some(previous) = self.undo.pop() else {
             return false;
         };
-        self.redo.push(self.snapshot());
-        self.text = previous.text;
-        self.state = previous.state;
-        self.flat.take();
+        self.restore(&previous.before);
+        self.redo.push(previous);
         true
     }
 
@@ -141,10 +187,8 @@ impl Document {
         let Some(next) = self.redo.pop() else {
             return false;
         };
-        self.undo.push(self.snapshot());
-        self.text = next.text;
-        self.state = next.state;
-        self.flat.take();
+        self.restore(&next.after);
+        self.undo.push(next);
         true
     }
 }
@@ -255,6 +299,37 @@ mod tests {
 
     fn document(text: &str) -> Document {
         Document::new(0, "test".into(), None, text)
+    }
+
+    #[test]
+    fn history_keeps_both_selection_directions_even_after_navigation() {
+        let mut doc = document("one 🦀\n日本語");
+        doc.select(9, 6);
+        doc.begin_edit();
+        doc.replace(6..9, "");
+        doc.replace(6..6, "é");
+        doc.select(7, 7);
+        doc.end_edit();
+        doc.select(0, 0);
+        assert!(doc.undo());
+        assert_eq!(doc.text(), "one 🦀\n日本語");
+        assert_eq!(
+            doc.selection(),
+            Selection {
+                anchor: 9,
+                caret: 6
+            }
+        );
+        doc.select(1, 2);
+        assert!(doc.redo());
+        assert_eq!(doc.text(), "one 🦀\né");
+        assert_eq!(
+            doc.selection(),
+            Selection {
+                anchor: 7,
+                caret: 7
+            }
+        );
     }
 
     #[test]

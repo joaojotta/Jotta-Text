@@ -46,6 +46,7 @@ for feature coverage.
 
 - Unicode editing, selections, clipboard, undo/redo and atomic desktop saves.
 - Files open in rightmost tabs; reopening a file focuses its existing buffer.
+- Double-click empty space on the tab bar to open a new untitled file.
 - Automatic recovery of open tabs and unsaved content.
 - Project explorer, basic syntax colors, find/replace, outline and minimap.
 - Search Project from the magnifying glass in the sidebar, Tools menu or
@@ -58,6 +59,14 @@ for feature coverage.
 - Draggable/resizable Preferences, system font selection, editable theme colors,
   line spacing, optional column guide and inline CSS color squares.
 - Theme-aware unsaved-change warnings with safe cancel actions.
+- Type to see local completions or press Ctrl+Space. Use ↑/↓ to select,
+  Tab or Enter to accept, and Escape to dismiss. Adjust the trigger length
+  under Preferences → Language Servers.
+- In HTML, type `!` and press Tab for a starter page. Tab moves through
+  the language, title and body. Emmet also expands abbreviations such as
+  `ul>li.item$*3` in HTML or JSX and `m10` in CSS. For an untitled file, choose
+  the language in the status bar first.
+- Undo and redo restore the caret and selection for each edit and tab.
 - Bundled Prettier formatting from the toolbar or Ctrl+Alt+Shift+F, with
   progress/cancel and a single undo step. Formatting uses unsaved text.
 - A compact VS Code-style Find/Replace widget at the editor’s top right,

@@ -29,6 +29,8 @@ REQUIRED=(
     'tests/rust-web-browser.mjs', 'tests/test-rust-web.mjs', 'tests/test-rust-project-search.mjs',
     'rust/app/src/app/workbench/search.rs', 'tools/preview.mjs',
     'rust/formatter/core.js', 'rust/formatter/run.mjs', 'rust/formatter/worker.js',
+    'rust/formatter/emmet.js', 'rust/app/src/app/workbench/completion.rs',
+    'rust/app/assets/completions.json', 'tools/export-completions.cjs',
     'tools/prepare-formatter.py',
     'tools/package-rust.py','tests/test-main-migration.py','tests/test-main-packages.py',
     'rust/app/src/app/workbench/settings.rs', 'rust/app/assets/workbench.json',

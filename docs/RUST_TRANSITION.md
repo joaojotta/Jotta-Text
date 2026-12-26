@@ -118,10 +118,18 @@ and are not published as main-version artifacts.
   Color decorations do not alter file text.
 - Language Servers and General toggles are saved with Apply and restored on
   startup. Restore folders controls automatic project reopening; an explicitly
-  requested folder still opens. Diagnostics, hover, completion length and the
-  GitHub trial choice are stored for the remaining integration work. Notes in
-  those pages state that language-server and GitHub support are still being
-  migrated. Reset section restores defaults for the selected page only.
+  requested folder still opens. Completion trigger length controls local
+  suggestions. Diagnostics, hover and the GitHub trial choice are stored for
+  the remaining integration work. Reset section restores defaults for the
+  selected page only.
+- Local completion combines nearby document words, language keywords, common
+  JavaScript members and the HTML/CSS vocabulary in `rust/app/assets/completions.json`.
+  Regenerate that file with `node tools/export-completions.cjs` after updating
+  the locked language services. Ctrl+Space requests suggestions immediately.
+  Project-wide type inference and language-server diagnostics remain pending.
+- Desktop and web builds bundle Emmet alongside Prettier. Type an abbreviation
+  and press Tab. The result applies only if the active document, revision and
+  selection still match the request.
 
 On the first desktop run, appearance settings are read from the existing
 Flatpak's `config/litefront` directory, or native `$XDG_CONFIG_HOME/litefront`.

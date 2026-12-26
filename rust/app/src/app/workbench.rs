@@ -1,6 +1,7 @@
 //! Workbench layout follows the v0.7.2 Lua profile, including its original assets.
 use super::*;
 mod about;
+mod completion;
 mod project_search;
 mod search;
 mod settings;
@@ -156,8 +157,10 @@ pub(super) struct Workbench {
     commands: bool,
     query: String,
     search: search::Search,
+    completion: completion::Completion,
     project_search: project_search::ProjectSearch,
     tab_offset: usize,
+    empty_tab_click: Option<(f64, Pos2)>,
     expanded: BTreeSet<String>,
     outline: bool,
     cursor: usize,
@@ -188,8 +191,10 @@ impl Default for Workbench {
             commands: false,
             query: String::new(),
             search: search::Search::default(),
+            completion: completion::Completion::default(),
             project_search: project_search::ProjectSearch::default(),
             tab_offset: 0,
+            empty_tab_click: None,
             expanded: BTreeSet::new(),
             outline: false,
             cursor: 0,
@@ -212,6 +217,9 @@ impl Workbench {
         self.menu = None;
     }
     pub(super) fn dismiss_overlays(&mut self) {
+        if self.completion.dismiss() {
+            return;
+        }
         self.menu = None;
         self.commands = false;
         self.search.open = false;
@@ -341,18 +349,7 @@ impl Workbench {
                 }
             }
             Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            Undo => {
-                if let Some(doc) = app.workspace.active_mut() {
-                    doc.undo();
-                }
-                app.focus();
-            }
-            Redo => {
-                if let Some(doc) = app.workspace.active_mut() {
-                    doc.redo();
-                }
-                app.focus();
-            }
+            Undo | Redo => app.history(ctx, action == Redo),
             Explorer => {
                 let was_search = self.project_search.open;
                 self.project_search.close();
@@ -390,6 +387,7 @@ impl Workbench {
                 self.query.clear();
             }
             Find | Replace => {
+                app.focus_editor = false;
                 let selected = app.workspace.active().and_then(|doc| {
                     self.selection.map(|(start, end)| {
                         &doc.text()[doc.char_to_byte(start)..doc.char_to_byte(end)]
@@ -954,12 +952,35 @@ impl Workbench {
             }
             app.reveal_tab = false;
         }
-        let tab_width = 140.0_f32
-            .min(
-                (rect.width() - tools - if overflow { 48.0 } else { 0.0 })
-                    / count.min(capacity) as f32,
-            )
-            .max(1.0);
+        let tabs_width = rect.width() - tools - if overflow { 48.0 } else { 0.0 };
+        let visible = count.min(capacity);
+        let tab_width = (tabs_width / visible as f32).clamp(1.0, 140.0);
+        let used = tab_width * visible as f32;
+        let gap = Rect::from_min_size(
+            rect.min + vec2(used, 0.0),
+            vec2(tabs_width - used, rect.height()),
+        );
+        let gap_clicked = gap.is_positive()
+            && ui
+                .interact(gap, egui::Id::new("tab-gap"), Sense::CLICK)
+                .clicked();
+        // egui counts clicks across widgets. Require both clicks in the gap,
+        // even when closing the last visible tab exposes space under the mouse.
+        if ui.input(|i| i.pointer.any_click()) {
+            let previous = self.empty_tab_click.take();
+            if gap_clicked && let Some(pos) = ui.input(|i| i.pointer.interact_pos()) {
+                let now = ui.input(|i| i.time);
+                let options = ui.ctx().options(|o| o.input_options);
+                if previous.is_some_and(|(time, point)| {
+                    now - time < options.max_double_click_delay
+                        && pos.distance(point) <= options.max_click_dist
+                }) {
+                    self.action(app, ui.ctx(), Action::New);
+                } else {
+                    self.empty_tab_click = Some((now, pos));
+                }
+            }
+        }
         let mut selected = None;
         let mut close = None;
         for index in self.tab_offset..count.min(self.tab_offset + capacity) {
@@ -1221,20 +1242,36 @@ impl Workbench {
         );
         let doc = app.workspace.active_mut().unwrap();
         let id = egui::Id::new(("document", doc.id));
-        if app.focus_editor {
+        let focus = editor_interactive
+            && !(self.search.open && self.search.focus)
+            && (app.focus_editor || ui.memory(|memory| memory.focused().is_none()))
+            && ui.memory(|memory| memory.allows_interaction(ui.layer_id()));
+        if focus && !ui.memory(|memory| memory.has_focus(id)) {
             ui.memory_mut(|memory| memory.request_focus(id));
-            if ui.memory(|memory| memory.allows_interaction(ui.layer_id())) {
-                app.focus_editor = false;
-            } else {
-                ui.ctx().request_repaint();
-            }
         }
+        if let Some(range) =
+            egui::TextEdit::load_state(ui.ctx(), id).and_then(|state| state.cursor.char_range())
+        {
+            doc.select(range.secondary.index, range.primary.index);
+        }
+        let editing = editor_interactive && ui.memory(|m| m.has_focus(id));
+        if editing {
+            // egui sets the code editor's keyboard focus lock one frame after
+            // gaining focus. Keep Tab and arrows in the editor even on that frame.
+            ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            app.reveal_caret |=
+                self.completion
+                    .before(ui.ctx(), doc, &language, &prefs, &mut app.status);
+        } else {
+            self.completion.dismiss();
+        }
+        let mut popup_caret = None;
         let line_count = (doc.len_lines() - usize::from(doc.text().ends_with('\n'))).max(1);
         let char_width =
             ui.fonts_mut(|fonts| fonts.glyph_width(&FontId::monospace(prefs.code_size), '0'));
         let gutter = line_count.to_string().len() as f32 * char_width + 20.0;
         let line_height = prefs.line_pixels();
-        let caret_line = doc.cursor_position(self.cursor).0;
+        let caret_line = doc.cursor_position(doc.selection().caret).0;
         let mut scroll = Vec2::ZERO;
         let mut content_height = 0.0;
         ui.scope_builder(egui::UiBuilder::new().max_rect(text_rect), |ui| {
@@ -1335,7 +1372,32 @@ impl Workbench {
                         .min_size(code.size())
                         .layouter(&mut layouter)
                         .show(ui);
+                    if let Some(range) = result.cursor_range {
+                        doc.select(range.secondary.index, range.primary.index);
+                    }
                     doc.end_edit();
+                    if editing {
+                        self.completion
+                            .after(doc, &language, &prefs, result.response.changed());
+                        popup_caret = Some(
+                            result
+                                .galley
+                                .pos_from_cursor(egui::text::CCursor::new(doc.selection().caret))
+                                .translate(result.galley_pos.to_vec2()),
+                        );
+                    }
+                    // A tab click also counts as a click outside TextEdit. Restore
+                    // the requested focus after egui has processed that click.
+                    if focus && app.focus_editor {
+                        result.response.request_focus();
+                        app.focus_editor = false;
+                    }
+                    if std::mem::take(&mut app.reveal_caret) {
+                        let cursor = result
+                            .galley
+                            .pos_from_cursor(egui::text::CCursor::new(doc.selection().caret));
+                        ui.scroll_to_rect(cursor.translate(result.galley_pos.to_vec2()), None);
+                    }
                     if let Some((id, index)) = self.project_search.reveal
                         && id == doc.id
                     {
@@ -1482,6 +1544,13 @@ impl Workbench {
             scroll = output.state.offset;
             content_height = output.content_size.y;
         });
+        if let Some(caret) = popup_caret
+            && self.completion.show(ui.ctx(), caret, text_rect, c)
+        {
+            self.completion.click(ui.ctx(), doc, &prefs);
+            app.focus_editor = true;
+            app.reveal_caret = true;
+        }
         if minimap {
             let map = Rect::from_min_max(pos2(text_rect.right(), rect.top()), rect.max);
             let painter = ui.painter().with_clip_rect(map);
@@ -2024,7 +2093,7 @@ impl Workbench {
     }
 }
 
-fn set_selection(ctx: &egui::Context, id: u64, start: usize, end: usize) {
+pub(super) fn set_selection(ctx: &egui::Context, id: u64, start: usize, end: usize) {
     let id = egui::Id::new(("document", id));
     let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
     state

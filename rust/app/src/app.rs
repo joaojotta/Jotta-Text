@@ -46,6 +46,8 @@ pub struct EditorApp {
     busy: bool,
     status: String,
     focus_editor: bool,
+    reveal_caret: bool,
+    deferred_input: Vec<egui::Event>,
     reveal_tab: bool,
     pending_close: Option<u64>,
     close_after_save: Option<u64>,
@@ -139,6 +141,8 @@ impl EditorApp {
             busy: false,
             status: String::new(),
             focus_editor: true,
+            reveal_caret: false,
+            deferred_input: Vec::new(),
             reveal_tab: true,
             pending_close: None,
             close_after_save: None,
@@ -363,13 +367,22 @@ impl EditorApp {
         if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z))
             || pressed(Key::Y)
         {
-            if let Some(doc) = self.workspace.active_mut() {
-                doc.redo();
+            self.history(ctx, true);
+        } else if pressed(Key::Z) {
+            self.history(ctx, false);
+        }
+    }
+
+    fn history(&mut self, ctx: &egui::Context, redo: bool) {
+        if let Some(doc) = self.workspace.active_mut() {
+            let changed = if redo { doc.redo() } else { doc.undo() };
+            if changed {
+                let selection = doc.selection();
+                workbench::set_selection(ctx, doc.id, selection.anchor, selection.caret);
+                self.reveal_caret = true;
+                self.focus();
+                ctx.request_repaint();
             }
-        } else if pressed(Key::Z)
-            && let Some(doc) = self.workspace.active_mut()
-        {
-            doc.undo();
         }
     }
 
@@ -469,11 +482,98 @@ impl EditorApp {
 }
 
 impl EditorApp {
+    // Shortcut handlers run before TextEdit. When input is batched, let the
+    // widget finish earlier navigation/typing before applying a later command.
+    fn order_editor_input(&mut self, ctx: &egui::Context) {
+        ctx.input_mut(|input| {
+            if !self.deferred_input.is_empty() {
+                input.events.splice(0..0, self.deferred_input.drain(..));
+            }
+            // Find and project search route subsequent text to their own
+            // input, including the first pass that measures the search panel.
+            if input.events.iter().any(|e| {
+                matches!(e, egui::Event::Key {
+                key: Key::F | Key::H, pressed: true, modifiers, ..
+            } if modifiers.command)
+            }) {
+                return;
+            }
+            let mut edited = false;
+            let mut moved = false;
+            let mut command = false;
+            for (index, event) in input.events.iter().enumerate() {
+                let boundary = match event {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if (modifiers.command && matches!(key, Key::Z | Key::Y | Key::Space))
+                        || (*key == Key::Tab && modifiers.is_none()) =>
+                    {
+                        let split = moved || edited || command;
+                        command = true;
+                        split
+                    }
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if matches!(
+                        key,
+                        Key::Home
+                            | Key::End
+                            | Key::ArrowUp
+                            | Key::ArrowDown
+                            | Key::ArrowLeft
+                            | Key::ArrowRight
+                            | Key::PageUp
+                            | Key::PageDown
+                    ) || (*key == Key::A && modifiers.command) =>
+                    {
+                        moved = true;
+                        edited
+                    }
+                    egui::Event::Text(_)
+                    | egui::Event::Ime(_)
+                    | egui::Event::Paste(_)
+                    | egui::Event::Cut
+                    | egui::Event::Key {
+                        key: Key::Backspace | Key::Delete | Key::Enter,
+                        pressed: true,
+                        ..
+                    } => {
+                        edited = true;
+                        moved
+                    }
+                    _ => false,
+                };
+                if boundary {
+                    self.deferred_input = input.events.split_off(index);
+                    break;
+                }
+            }
+        });
+        if !self.deferred_input.is_empty() {
+            ctx.request_repaint();
+        }
+    }
+
     fn update_ui(&mut self, ctx: &egui::Context) {
         // Code zoom belongs to the editor; egui's default shortcuts scale every panel.
         ctx.options_mut(|options| options.zoom_with_keyboard = false);
         ctx.request_repaint_after(Duration::from_secs(2));
         self.events();
+        if !self.deferred_input.is_empty()
+            || (self.workspace.active().is_some()
+                && !self.workbench.search_has_focus(ctx)
+                && !self.workbench.modal_open()
+                && self.pending_close.is_none()
+                && !self.confirm_exit)
+        {
+            self.order_editor_input(ctx);
+        }
         // Dismiss search/settings before dispatching editor shortcuts queued
         // after Escape, so an immediate Undo cannot be swallowed by the overlay.
         if self.pending_close.is_none()
@@ -629,6 +729,172 @@ mod tests {
         let mut workspace = Workspace::default();
         workspace.new_document();
         EditorApp::from_workspace(workspace)
+    }
+
+    #[test]
+    fn composed_text_is_committed_before_moving_to_the_next_snippet_field() {
+        let ctx = egui::Context::default();
+        let mut workspace = Workspace::default();
+        workspace.open("starter.html".into(), Some("starter.html".into()), "!");
+        let mut app = EditorApp::from_workspace(workspace);
+        let frame = |app: &mut EditorApp, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_ui(ctx),
+            );
+        };
+        let tab = egui::Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![]);
+        workbench::set_selection(&ctx, 0, 1, 1);
+        frame(&mut app, vec![tab.clone()]);
+        let mut input = Vec::new();
+        for value in ["pt", "Olá", "here"] {
+            input.extend([
+                egui::Event::Ime(egui::ImeEvent::Enabled),
+                egui::Event::Ime(egui::ImeEvent::Preedit(value.into())),
+                egui::Event::Ime(egui::ImeEvent::Commit(value.into())),
+                tab.clone(),
+            ]);
+        }
+        input.pop();
+        frame(&mut app, input);
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![]);
+        let result = app.workspace.active().unwrap().text();
+        assert!(result.contains("<html lang=\"pt\">"), "{result:?}");
+        assert!(result.contains("<title>Olá</title>"));
+        assert!(result.contains("<body>\n  here\n</body>"));
+    }
+
+    #[test]
+    fn navigation_and_undo_in_one_frame_restore_the_edit_position() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        let frame = |app: &mut EditorApp, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_ui(ctx),
+            );
+        };
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND | Modifiers::CTRL,
+        };
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![egui::Event::Text("ab".into())]);
+        workbench::set_selection(&ctx, 0, 1, 1);
+        frame(&mut app, vec![egui::Event::Text("🦀".into())]);
+        frame(&mut app, vec![key(Key::End), key(Key::Z)]);
+        frame(&mut app, vec![]);
+        frame(&mut app, vec![egui::Event::Text("!".into())]);
+        assert_eq!(app.workspace.active().unwrap().text(), "a!b");
+    }
+
+    fn tab_bar_click(ctx: &egui::Context, app: &mut EditorApp, x: f32) {
+        let pos = egui::pos2(x, 42.0);
+        for pressed in [true, false] {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events: vec![
+                        egui::Event::PointerMoved(pos),
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ],
+                    ..Default::default()
+                },
+                |ctx| app.update_ui(ctx),
+            );
+        }
+    }
+
+    #[test]
+    fn double_click_only_in_empty_tab_space_opens_and_focuses_a_new_file() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |ctx| app.update_ui(ctx));
+        }
+        tab_bar_click(&ctx, &mut app, 90.0);
+        tab_bar_click(&ctx, &mut app, 90.0);
+        assert_eq!(app.workspace.documents.len(), 1);
+        tab_bar_click(&ctx, &mut app, 420.0);
+        assert_eq!(app.workspace.documents.len(), 1);
+        tab_bar_click(&ctx, &mut app, 420.0);
+        assert_eq!(app.workspace.documents.len(), 2);
+        assert_eq!(app.workspace.active, 1);
+        let doc = app.workspace.active().unwrap();
+        assert_eq!(doc.name, "Untitled 2");
+        assert!(doc.text().is_empty());
+        assert!(ctx.memory(|m| m.has_focus(egui::Id::new(("document", doc.id)))));
+
+        // Close the rightmost tab and click again in the space it vacated.
+        let _ = ctx.run(Default::default(), |ctx| app.update_ui(ctx));
+        tab_bar_click(&ctx, &mut app, 304.0);
+        assert_eq!(app.workspace.documents.len(), 1);
+        let _ = ctx.run(Default::default(), |ctx| app.update_ui(ctx));
+        tab_bar_click(&ctx, &mut app, 304.0);
+        assert_eq!(app.workspace.documents.len(), 1);
+    }
+
+    #[test]
+    fn tab_click_and_lost_focus_allow_immediate_typing_and_undo() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        app.new_document();
+        let frame = |app: &mut EditorApp, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_ui(ctx),
+            );
+        };
+        for _ in 0..3 {
+            frame(&mut app, vec![]);
+        }
+        tab_bar_click(&ctx, &mut app, 90.0);
+        assert_eq!(app.workspace.active, 0);
+        let id = egui::Id::new(("document", 0_u64));
+        assert!(ctx.memory(|m| m.has_focus(id)));
+        frame(&mut app, vec![egui::Event::Text("a🦀b".into())]);
+        ctx.memory_mut(|m| m.surrender_focus(id));
+        workbench::set_selection(&ctx, 0, 2, 1);
+        frame(&mut app, vec![egui::Event::Text("c".into())]);
+        assert_eq!(app.workspace.active().unwrap().text(), "acb");
+        workbench::set_selection(&ctx, 0, 0, 0);
+        app.history(&ctx, false);
+        frame(&mut app, vec![]);
+        let range = egui::TextEdit::load_state(&ctx, id)
+            .unwrap()
+            .cursor
+            .char_range()
+            .unwrap();
+        assert_eq!((range.secondary.index, range.primary.index), (2, 1));
+        app.history(&ctx, true);
+        frame(&mut app, vec![egui::Event::Text("!".into())]);
+        assert_eq!(app.workspace.active().unwrap().text(), "ac!b");
+        assert_eq!(app.workspace.documents[1].text(), "");
     }
 
     #[test]

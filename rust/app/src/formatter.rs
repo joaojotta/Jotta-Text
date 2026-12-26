@@ -193,7 +193,14 @@ impl Formatter {
                 Err(error) => format!("Formatting failed: {error}"),
                 Ok(_) if doc.revision() != revision => "Formatting skipped because the document changed. Format again to use your latest edits.".into(),
                 Ok(text) if text.len() > OUTPUT_LIMIT => "Formatting failed: output exceeds the formatter limit.".into(),
-                Ok(text) => { doc.replace(0..doc.len_chars(), &text); format!("Formatted {}", doc.name) }
+                Ok(text) => {
+                    let selection = doc.selection();
+                    doc.begin_edit();
+                    doc.replace(0..doc.len_chars(), &text);
+                    doc.select(selection.anchor, selection.caret);
+                    doc.end_edit();
+                    format!("Formatted {}", doc.name)
+                }
             });
         }
         messages
@@ -230,7 +237,7 @@ pub(crate) fn directory() -> Result<std::path::PathBuf, String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_native(payload: &str, cancelled: &AtomicBool) -> Result<String, String> {
+pub(crate) fn run_native(payload: &str, cancelled: &AtomicBool) -> Result<String, String> {
     use std::{
         io::{Read, Write},
         process::{Command, Stdio},

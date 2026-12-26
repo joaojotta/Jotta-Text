@@ -1,6 +1,10 @@
 // Browser IO adapter. Documents, editing, tabs and history remain in Rust.
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const formatting = new Map();
+export async function expand_emmet(payload) {
+  const module = await import(new URL('./formatter/emmet.js', document.baseURI));
+  return module.expand(JSON.parse(payload));
+}
 export function format_buffer(payload, token) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./formatter/worker.js', document.baseURI), {type: 'module'});
