@@ -1,6 +1,6 @@
-# v0.8.0 migration and feature status
+# v0.8.1 migration and feature status
 
-Rust is now the primary implementation of **Jotta Text v0.8.0** for desktop and
+Rust is now the primary implementation of **Jotta Text v0.8.1** for desktop and
 web. The Flatpak ID is `io.github.joaojotta.JottaText`, the binary is `jotta-text`,
 and package names have no Preview/Rust suffix. Standard build entry points and
 release CI build Rust on every platform.
@@ -14,8 +14,8 @@ bash scripts/build-web.sh
 bash scripts/build-windows.sh
 ```
 
-The browser output is `dist/web`, packaged as `JottaText-0.8.0-web.zip`.
-The Flatpak is `dist/JottaText-0.8.0-x86_64.flatpak`, built inside the Freedesktop
+The browser output is `dist/web`, packaged as `JottaText-0.8.1-web.zip`.
+The Flatpak is `dist/JottaText-0.8.1-x86_64.flatpak`, built inside the Freedesktop
 25.08 SDK. Build scripts accept `--offline` after dependencies are cached.
 Rust-specific script names remain as developer-compatible aliases.
 

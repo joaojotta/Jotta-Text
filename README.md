@@ -5,7 +5,7 @@
 <h1 align="center">Jotta Text</h1>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="docs/version.svg" alt="Version 0.8.0"></a>
+  <a href="CHANGELOG.md"><img src="docs/version.svg" alt="Version 0.8.1"></a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Build and install the main Flatpak:
 
 ```bash
 bash scripts/build-flatpak.sh
-flatpak install --user --or-update ./dist/JottaText-0.8.0-x86_64.flatpak
+flatpak install --user --or-update ./dist/JottaText-0.8.1-x86_64.flatpak
 flatpak run io.github.joaojotta.JottaText
 ```
 

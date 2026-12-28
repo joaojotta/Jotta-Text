@@ -1,6 +1,6 @@
 # Build Jotta Text on Linux
 
-v0.8.0 uses Rust for the main desktop and browser application. Install the pinned
+v0.8.1 uses Rust for the main desktop and browser application. Install the pinned
 Rust 1.92.0 toolchain from `rust-toolchain.toml`, a C linker, pkg-config and
 X11/Wayland development headers. Build scripts use a project-local toolchain in
 `dist/rust-cargo`/`dist/rust-toolchain` when available.
@@ -27,7 +27,7 @@ Then build, verify, install and run:
 ```bash
 bash scripts/build-flatpak.sh
 python3 tests/test-rust-flatpak.py --gui
-flatpak install --user --or-update ./dist/JottaText-0.8.0-x86_64.flatpak
+flatpak install --user --or-update ./dist/JottaText-0.8.1-x86_64.flatpak
 flatpak run io.github.joaojotta.JottaText
 ```
 
@@ -44,7 +44,7 @@ are needed. The output has a SHA-256 checksum beside it.
 
 ```bash
 bash scripts/build-appimage.sh
-./dist/JottaText-0.8.0-x86_64.AppImage
+./dist/JottaText-0.8.1-x86_64.AppImage
 bash scripts/build-web.sh
 python3 -m http.server 8080 --directory dist/web
 ```

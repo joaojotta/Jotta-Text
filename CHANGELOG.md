@@ -1,5 +1,17 @@
 # Changelog
 
+## Jotta Text v0.8.1 — 2026-12-28
+
+- Get local suggestions as you type or press Ctrl+Space to see them immediately.
+  Use the arrow keys to select a suggestion and Tab or Enter to accept it.
+  Adjust the trigger length in Preferences → Language Servers.
+- Press Tab to expand Emmet abbreviations in HTML, JSX and CSS on desktop and
+  web. In HTML, type `!` and press Tab to create a starter page, then press
+  Tab to move through the language, title and body.
+- Undo and redo now restore the caret position and selection for each edit
+  in each tab.
+- Double-click empty space on the tab bar to open a new untitled file.
+
 ## Jotta Text v0.8.0 — 2026-12-20
 
 - Enable Search Project from the sidebar, Tools menu, command palette and

@@ -1,6 +1,6 @@
 # Publishing Jotta Text
 
-v0.8.0 is the main Rust application, named Jotta Text on every platform.
+v0.8.1 is the main Rust application, named Jotta Text on every platform.
 `VERSION`, the Cargo workspace version, changelog heading and any v-prefixed tag
 must agree. Every package is built from the same commit.
 
@@ -28,7 +28,7 @@ contents over HTTP or HTTPS.
 
 ## Releases
 
-No C/Lua package is published as the main v0.8.0 release. Explicit legacy recipes
+No C/Lua package is published as the main v0.8.1 release. Explicit legacy recipes
 remain for reference and screenshot comparisons.
 
 Only pushes to `main` or a matching `v<version>` tag can publish a GitHub

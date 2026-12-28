@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify official v0.8.0 packages contain the primary Rust application."""
+"""Verify official packages contain the primary Rust application."""
 
 import argparse
 import hashlib
