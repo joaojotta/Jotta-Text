@@ -52,9 +52,6 @@
         && (event.ctrlKey || event.metaKey) && !event.altKey
         && ['n', 'w', 'z', 'y', 'f', 'h', '+', '=', '-'].includes(event.key.toLowerCase())) event.preventDefault();
   }, {capture: true});
-  window.addEventListener('beforeunload', event => {
-    if (window.jottaTextDirty) { event.preventDefault(); event.returnValue = ''; }
-  });
   try {
     const {default: init, WebHandle} = await import('./pkg/jotta_text.js');
     await init();

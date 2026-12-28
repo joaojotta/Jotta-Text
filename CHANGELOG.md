@@ -1,5 +1,13 @@
 # Changelog
 
+## Jotta Text v0.8.2 — 2026-12-28
+
+- Quit without a save prompt. Reopening Jotta Text restores open tabs and
+  unsaved edits, including untitled files and sessions larger than 2 MiB.
+  Closing an individual tab still asks before discarding changes.
+- The web edition saves the session when you leave or reload the page.
+  The browser only warns if it cannot store unsaved edits.
+
 ## Jotta Text v0.8.1 — 2026-12-28
 
 - Get local suggestions as you type or press Ctrl+Space to see them immediately.

@@ -37,7 +37,24 @@ mod web {
                     eframe::WebOptions::default(),
                     Box::new(|cc| Ok(Box::new(EditorApp::new(cc)))),
                 )
-                .await
+                .await?;
+            // A reload can happen before the next autosave. Flush synchronously
+            // and only block navigation if unsaved text couldn't be stored.
+            let window = web_sys::window().ok_or("Missing browser window")?;
+            self.runner.add_event_listener(
+                &window,
+                "beforeunload",
+                |event: web_sys::Event, runner| {
+                    runner.save();
+                    if runner.app_mut::<EditorApp>().recovery_at_risk() {
+                        event.prevent_default();
+                    }
+                },
+            )?;
+            self.runner
+                .add_event_listener(&window, "pagehide", |_: web_sys::Event, runner| {
+                    runner.save();
+                })
         }
     }
 }

@@ -503,7 +503,7 @@ impl Workbench {
             |doc| format!("{} - Jotta Text", doc.name),
         );
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
-        if app.pending_close.is_none() && !app.confirm_exit {
+        if app.pending_close.is_none() {
             if !self.modal_open()
                 && ctx.input_mut(|input| {
                     input.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::F)
@@ -1220,16 +1220,9 @@ impl Workbench {
 
     fn editor(&mut self, ui: &mut Ui, rect: Rect, app: &mut EditorApp, c: &Colors) {
         self.search.editor_rect = Some(rect);
-        let editor_interactive = self.menu.is_none()
-            && !self.modal_open()
-            && app.pending_close.is_none()
-            && !app.confirm_exit;
-        if !self.modal_open()
-            && self.menu.is_none()
-            && app.pending_close.is_none()
-            && !app.confirm_exit
-            && ui.rect_contains_pointer(rect)
-        {
+        let editor_interactive =
+            self.menu.is_none() && !self.modal_open() && app.pending_close.is_none();
+        if editor_interactive && ui.rect_contains_pointer(rect) {
             let factor = ui.input(|input| input.zoom_delta());
             self.zoom_code(self.prefs.code_size * (factor - 1.0));
         }

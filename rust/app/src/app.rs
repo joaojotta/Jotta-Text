@@ -6,7 +6,6 @@ mod dialogs;
 mod workbench;
 
 const SESSION_KEY: &str = "jotta-rust-session-v1";
-const RECOVERY_LIMIT: usize = 2 * 1024 * 1024;
 type RecoveryStamp = (usize, Vec<(u64, u64, bool, Option<String>)>);
 
 struct Buffer<'a>(&'a mut Document);
@@ -51,8 +50,6 @@ pub struct EditorApp {
     reveal_tab: bool,
     pending_close: Option<u64>,
     close_after_save: Option<u64>,
-    confirm_exit: bool,
-    exit_allowed: bool,
     last_recovery: Option<RecoveryStamp>,
     workbench: workbench::Workbench,
     last_ui_json: Option<String>,
@@ -146,8 +143,6 @@ impl EditorApp {
             reveal_tab: true,
             pending_close: None,
             close_after_save: None,
-            confirm_exit: false,
-            exit_allowed: false,
             last_recovery: None,
             workbench: workbench::Workbench::default(),
             last_ui_json: None,
@@ -302,7 +297,6 @@ impl EditorApp {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if self.pending_close.is_some()
-            || self.confirm_exit
             || self.workbench.modal_open()
             || self.workbench.search_has_focus(ctx)
         {
@@ -458,26 +452,6 @@ impl EditorApp {
                 _ => {}
             }
         }
-        if self.confirm_exit {
-            match dialogs::warning(
-                ctx,
-                "exit",
-                "Unsaved changes",
-                "Save your files before exiting, or close without saving.",
-                &[("Keep editing", true), ("Close without saving", true)],
-                &colors,
-            ) {
-                Some(0) => {
-                    self.confirm_exit = false;
-                    self.focus();
-                }
-                Some(1) => {
-                    self.exit_allowed = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                _ => {}
-            }
-        }
     }
 }
 
@@ -569,28 +543,19 @@ impl EditorApp {
             || (self.workspace.active().is_some()
                 && !self.workbench.search_has_focus(ctx)
                 && !self.workbench.modal_open()
-                && self.pending_close.is_none()
-                && !self.confirm_exit)
+                && self.pending_close.is_none())
         {
             self.order_editor_input(ctx);
         }
         // Dismiss search/settings before dispatching editor shortcuts queued
         // after Escape, so an immediate Undo cannot be swallowed by the overlay.
         if self.pending_close.is_none()
-            && !self.confirm_exit
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
         {
             self.workbench.dismiss_overlays();
             self.focus();
         }
         self.shortcuts(ctx);
-        if !self.exit_allowed
-            && ctx.input(|input| input.viewport().close_requested())
-            && self.workspace.documents.iter().any(Document::is_dirty)
-        {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.confirm_exit = true;
-        }
         let mut workbench = std::mem::take(&mut self.workbench);
         workbench.show(self, ctx);
         self.workbench = workbench;
@@ -598,19 +563,6 @@ impl EditorApp {
             self.status = message;
             ctx.request_repaint();
         }
-        if self
-            .workspace
-            .documents
-            .iter()
-            .map(Document::len_bytes)
-            .sum::<usize>()
-            > RECOVERY_LIMIT
-        {
-            self.status =
-                "Workspace exceeds recovery limit (2 MiB). Save your files before closing.".into();
-        }
-        #[cfg(target_arch = "wasm32")]
-        set_browser_dirty(self.workspace.documents.iter().any(Document::is_dirty));
         self.dialogs(ctx);
     }
 }
@@ -627,6 +579,13 @@ impl eframe::App for EditorApp {
         false
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
+    // eframe calls this on desktop shutdown as well as on the autosave timer.
+    // Keep every open buffer in recovery, independently of the file import limit.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         if let Ok(json) = serde_json::to_string(&self.workbench.prefs)
             && self.last_ui_json.as_ref() != Some(&json)
@@ -646,52 +605,36 @@ impl eframe::App for EditorApp {
         if self.last_recovery.as_ref() == Some(&stamp) {
             return;
         }
-        if self
-            .workspace
-            .documents
-            .iter()
-            .map(Document::len_bytes)
-            .sum::<usize>()
-            <= RECOVERY_LIMIT
+        let json = serde_json::to_string(&self.workspace.session())
+            .expect("session contains only JSON-compatible document fields");
+        #[cfg(not(target_arch = "wasm32"))]
+        storage.set_string(SESSION_KEY, json);
+        #[cfg(target_arch = "wasm32")]
         {
-            if let Ok(json) = serde_json::to_string(&self.workspace.session()) {
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    storage.set_string(SESSION_KEY, json);
-                    self.last_recovery = Some(stamp);
-                }
-                #[cfg(target_arch = "wasm32")]
-                {
-                    let _ = storage;
-                    let result = web_sys::window()
-                        .and_then(|window| window.local_storage().ok().flatten())
-                        .ok_or_else(|| "Browser storage is unavailable".to_owned())
-                        .and_then(|storage| {
-                            storage
-                                .set_item(SESSION_KEY, &json)
-                                .map_err(|error| format!("{error:?}"))
-                        });
-                    if let Err(error) = result {
-                        self.status =
-                            format!("Recovery failed; download your files before closing: {error}");
-                    } else {
-                        self.last_recovery = Some(stamp);
-                    }
-                }
+            let result = web_sys::window()
+                .and_then(|window| window.local_storage().ok().flatten())
+                .ok_or_else(|| "Browser storage is unavailable".to_owned())
+                .and_then(|storage| {
+                    storage
+                        .set_item(SESSION_KEY, &json)
+                        .map_err(|error| format!("{error:?}"))
+                });
+            if let Err(error) = result {
+                self.status =
+                    format!("Recovery failed. Download your files before closing. {error}");
+                self.last_recovery = None;
+                return;
             }
-        } else {
-            storage.set_string(SESSION_KEY, String::new());
-            self.last_recovery = Some(stamp);
         }
+        self.last_recovery = Some(stamp);
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen(
-    inline_js = "export function set_browser_dirty(dirty) { window.jottaTextDirty = dirty; }"
-)]
-extern "C" {
-    fn set_browser_dirty(dirty: bool);
+impl EditorApp {
+    pub(crate) fn recovery_at_risk(&self) -> bool {
+        self.last_recovery.is_none() && self.workspace.documents.iter().any(Document::is_dirty)
+    }
 }
 
 #[cfg(test)]
@@ -718,10 +661,6 @@ mod tests {
         let _ = ctx.run(escape(), |ctx| app.update_ui(ctx));
         assert!(app.pending_close.is_none());
         assert_eq!(app.workspace.active().unwrap().text(), "unsaved");
-        app.confirm_exit = true;
-        let _ = ctx.run(escape(), |ctx| app.update_ui(ctx));
-        assert!(!app.confirm_exit);
-        assert!(!app.exit_allowed);
         assert!(app.workspace.active().unwrap().is_dirty());
     }
 
@@ -1040,10 +979,10 @@ mod tests {
             let _ = ctx.run(input(position, 7.0, modifiers), |ctx| app.update_ui(ctx));
             assert_eq!(app.workbench.prefs.code_size, size);
         }
-        app.confirm_exit = true;
+        app.pending_close = Some(app.workspace.active().unwrap().id);
         let _ = ctx.run(input(editor, 7.0, control), |ctx| app.update_ui(ctx));
         assert_eq!(app.workbench.prefs.code_size, size);
-        app.confirm_exit = false;
+        app.pending_close = None;
         let _ = ctx.run(input(editor, 0.0, control), |ctx| app.update_ui(ctx));
         for (start, delta, limit) in [(72.0, 7.0, 72.0), (8.0, -7.0, 8.0)] {
             app.workbench.prefs.code_size = start;
@@ -1119,22 +1058,85 @@ mod tests {
         assert_eq!(app.workspace.documents.len(), 1);
     }
 
+    #[derive(Default)]
+    struct Storage(Vec<String>);
+    impl eframe::Storage for Storage {
+        fn get_string(&self, _key: &str) -> Option<String> {
+            None
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            if key == SESSION_KEY {
+                self.0.push(value);
+            }
+        }
+        fn flush(&mut self) {}
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn quitting_recovers_dirty_files_and_untitled_tabs_without_prompting() {
+        let mut app = app();
+        let mut storage = Storage::default();
+        app.workspace
+            .active_mut()
+            .unwrap()
+            .replace(0..0, "draft 🦀");
+        app.workspace
+            .open("notes.txt".into(), Some("/notes.txt".into()), "original");
+        eframe::App::save(&mut app, &mut storage);
+        app.workspace.active_mut().unwrap().replace(0..0, "edited ");
+        app.workspace.active = 0;
+
+        let mut input = egui::RawInput::default();
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .events
+            .push(egui::ViewportEvent::Close);
+        let output = egui::Context::default().run(input, |ctx| app.update_ui(ctx));
+        assert!(
+            !output.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .iter()
+                .any(|cmd| matches!(cmd, egui::ViewportCommand::CancelClose))
+        );
+        assert!(app.pending_close.is_none());
+
+        eframe::App::save(&mut app, &mut storage);
+        let restored = Workspace::restore(serde_json::from_str(storage.0.last().unwrap()).unwrap());
+        assert_eq!(restored.documents.len(), 2);
+        assert_eq!(restored.active, 0);
+        assert_eq!(restored.documents[0].key, None);
+        assert_eq!(restored.documents[0].text(), "draft 🦀");
+        assert_eq!(restored.documents[1].key.as_deref(), Some("/notes.txt"));
+        assert_eq!(restored.documents[1].text(), "edited original");
+        assert!(restored.documents.iter().all(Document::is_dirty));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn recovery_keeps_sessions_larger_than_the_file_import_limit() {
+        let mut app = app();
+        let mut storage = Storage::default();
+        let text = "a".repeat(1024 * 1024 + 1);
+        app.workspace.active_mut().unwrap().replace(0..0, &text);
+        app.workspace.new_document();
+        app.workspace.active_mut().unwrap().replace(0..0, &text);
+        eframe::App::save(&mut app, &mut storage);
+        let restored = Workspace::restore(serde_json::from_str(&storage.0[0]).unwrap());
+        assert_eq!(restored.documents.len(), 2);
+        assert!(
+            restored
+                .documents
+                .iter()
+                .all(|doc| doc.text() == text && doc.is_dirty())
+        );
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn unchanged_sessions_are_not_reserialized_on_every_autosave() {
-        #[derive(Default)]
-        struct Storage(Vec<String>);
-        impl eframe::Storage for Storage {
-            fn get_string(&self, _key: &str) -> Option<String> {
-                None
-            }
-            fn set_string(&mut self, key: &str, value: String) {
-                if key == SESSION_KEY {
-                    self.0.push(value);
-                }
-            }
-            fn flush(&mut self) {}
-        }
         let mut storage = Storage::default();
         let mut app = app();
         eframe::App::save(&mut app, &mut storage);

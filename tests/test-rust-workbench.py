@@ -34,7 +34,7 @@ parser.add_argument(
 parser.add_argument(
     "--exercise-warnings",
     action="store_true",
-    help="Check themed unsaved-file/quit warnings and safe cancellation",
+    help="Check tab warnings and recovery after quitting with unsaved edits",
 )
 parser.add_argument(
     "--exercise-preferences",
@@ -787,30 +787,29 @@ def exercise_warnings(window, mode, data, original):
         "Close warning did not use the accent button"
     )
     send_key(window, 0xFF1B)
+    send_key(window, ord("z"), 4)
+    wait_document(data, original)
+
+
+def exercise_quit(window, child, data, source):
+    original = source.read_text()
+    click(window, 500, 100)
+    send_key(window, 0xFF57, 4)  # Ctrl+End
+    real_text(window, "x")
+    send_key(window, ord("n"), 4)
+    real_text(window, "y")
+    # File → Quit immediately, before the next periodic snapshot.
     send_key(window, ord("f"), 8)
     send_key(window, 0xFF52)
     send_key(window, 0xFF0D)
-    time.sleep(0.4)
-    quit_image = capture(window)
-    quit_image.save(destination / f"jotta-{mode}-quit-warning.png")
-    assert pixel_count(quit_image.crop((300, 200, 800, 600)), surface) > 20_000, (
-        "Quit warning did not use the theme surface"
-    )
-    send_key(window, 0xFF1B)
-    send_key(window, ord("z"), 4)
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        state = stored_json(data, "jotta-rust-session-v1")
-        if (
-            state.get("documents")
-            and state["documents"][state["active"]]["text"] == original
-        ):
-            break
-        time.sleep(0.2)
-    else:
-        raise AssertionError(
-            "Undo after cancelling warnings did not restore the original buffer"
-        )
+    assert child.wait(timeout=10) == 0, "Quit failed"
+    assert source.read_text() == original, "Quit wrote unsaved edits to disk"
+    session = stored_json(data, "jotta-rust-session-v1")
+    named = next(doc for doc in session["documents"] if doc["name"] == source.name)
+    assert named["dirty"] and named["text"] == original + "x", named
+    draft = session["documents"][session["active"]]
+    assert draft["dirty"] and draft["key"] is None and draft["text"] == "y", draft
+    return draft["name"]
 
 
 def stop_editor(child):
@@ -1042,6 +1041,12 @@ def render(temp, project, source, mode, legacy=False):
                     assert opened.getpixel((100, 500)) == (36, 37, 41), (
                         "Enabled folder restoration did not reopen the explorer"
                     )
+                if options.exercise_warnings:
+                    untitled = exercise_quit(window, child, data, source)
+                    child, window = restart_editor(child, command[:-2], env, output, untitled)
+                    send_key(window, 0xFF57, 4)
+                    real_text(window, "z")
+                    assert wait_document(data, "yz")["dirty"]
             return image, preferences, about
         finally:
             stop_editor(child)
@@ -1156,6 +1161,8 @@ print(
 )
 if options.exercise_zoom:
     print("PASS: editor-only keyboard/wheel zoom, fixed chrome and saved code size")
+if options.exercise_warnings:
+    print("PASS: tab-close warning and prompt-free quit with unsaved file and draft recovery")
 if options.exercise_editing:
     print("PASS: bundled formatter from keyboard/toolbar, Find/Replace palette, match highlights, Replace All and undo")
 if options.exercise_preview:

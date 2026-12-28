@@ -5,7 +5,7 @@
 <h1 align="center">Jotta Text</h1>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="docs/version.svg" alt="Version 0.8.1"></a>
+  <a href="CHANGELOG.md"><img src="docs/version.svg" alt="Version 0.8.2"></a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Build and install the main Flatpak:
 
 ```bash
 bash scripts/build-flatpak.sh
-flatpak install --user --or-update ./dist/JottaText-0.8.1-x86_64.flatpak
+flatpak install --user --or-update ./dist/JottaText-0.8.2-x86_64.flatpak
 flatpak run io.github.joaojotta.JottaText
 ```
 
@@ -47,7 +47,8 @@ for feature coverage.
 - Unicode editing, selections, clipboard, undo/redo and atomic desktop saves.
 - Files open in rightmost tabs; reopening a file focuses its existing buffer.
 - Double-click empty space on the tab bar to open a new untitled file.
-- Automatic recovery of open tabs and unsaved content.
+- Quit without a save prompt. On restart, Jotta Text restores your open tabs,
+  including untitled files and unsaved edits, without changing files on disk.
 - Project explorer, basic syntax colors, find/replace, outline and minimap.
 - Search Project from the magnifying glass in the sidebar, Tools menu or
   Ctrl+Shift+F. Open a folder, type a query and click a match to jump to it.
@@ -58,7 +59,7 @@ for feature coverage.
   zooms in. The interface stays the same size, and the code size is saved.
 - Draggable/resizable Preferences, system font selection, editable theme colors,
   line spacing, optional column guide and inline CSS color squares.
-- Theme-aware unsaved-change warnings with safe cancel actions.
+- Closing an individual tab with unsaved edits still asks whether to save.
 - Type to see local completions or press Ctrl+Space. Use ↑/↓ to select,
   Tab or Enter to accept, and Escape to dismiss. Adjust the trigger length
   under Preferences → Language Servers.
@@ -81,7 +82,7 @@ or JavaScript, the folder's index page is used. Preview never saves your buffers
 Native PHP preview runs saved files with an installed `php-cgi` (or
 `LITEFRONT_PHP_CGI`); PHP is not bundled in the Flatpak or supported in the browser.
 
-Files and recovery currently have a 2 MiB limit. Language servers, GitHub sync,
+Opening files currently has a 2 MiB per-file limit. Language servers, GitHub sync,
 Markdown previews, media views and translations are still being
 migrated; their saved preferences do not imply those integrations are active.
 The current editor lays out the active document in full, so Rust alone is not

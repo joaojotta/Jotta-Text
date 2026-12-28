@@ -13,14 +13,15 @@ storage holds settings, recovery and project notes; legacy user plugins and
 
 ## Open files and folders
 
-Starting Jotta Text restores the documents left open at exit, including untitled
-files and unsaved edits, without writing those edits to the source files. Tab
-order, the active document, all cursors/selections and manually chosen languages
-are retained. Both scroll positions are restored too, including in untitled tabs.
-Recovery snapshots are written after two seconds of idle time and at least every
-15 seconds during continuous editing, protecting unsaved work after a crash.
-Snapshots only update application recovery data; source files are left untouched.
-Closed tabs stay closed. Open folders also reopen, retaining explorer visibility,
+Close the window or choose **File → Quit** to leave your work open without a
+save prompt. The next launch restores the tab order, active document, untitled
+files and unsaved edits. Jotta Text takes recovery snapshots every two seconds
+and on exit. Only saving a file writes your edits to the original.
+
+Closing an individual tab with **Ctrl+W** or its × button still asks whether
+to save, discard or cancel if the tab has unsaved edits. Closed tabs stay closed.
+
+Open folders also reopen, retaining explorer visibility,
 width, expanded directories and selection. A folder explicitly passed at launch
 takes priority; missing folders are skipped. With no saved workspace, startup
 shows the welcome screen without indexing the launch directory or opening an

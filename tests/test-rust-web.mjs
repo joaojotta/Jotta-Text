@@ -75,10 +75,21 @@ try {
   assert.equal(await page.evaluate(() => window.devicePixelRatio), deviceScale, 'wheel zoomed the browser page');
   assert.equal((await appearance()).ui_size, initialAppearance.ui_size);
   assert.equal((await session()).documents[state.active].text, 'Olá 🦀\nJotta Text', 'zoom shortcuts inserted text');
-  page.on('dialog', dialog => dialog.accept());
+  const dialogs = [];
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.type());
+    return dialog.accept();
+  });
   const zoomedSize = (await appearance()).code_size;
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText(' before reload');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.reload();
   await waitForEditor(page);
+  assert.deepEqual(dialogs, [], 'Recovered edits should not prompt on reload');
+  state = await session();
+  assert.equal(state.documents[state.active].text, 'Olá 🦀\nJotta Text before reload');
+  assert.equal(state.documents[state.active].dirty, true);
   assert.equal((await appearance()).code_size, zoomedSize, 'code zoom did not survive a reload');
   await page.locator('#editor').click({position: {x: 200, y: 120}});
   await page.keyboard.press('Control+n');

@@ -1,6 +1,6 @@
-# v0.8.1 migration and feature status
+# v0.8.2 migration and feature status
 
-Rust is now the primary implementation of **Jotta Text v0.8.1** for desktop and
+Rust is now the primary implementation of **Jotta Text v0.8.2** for desktop and
 web. The Flatpak ID is `io.github.joaojotta.JottaText`, the binary is `jotta-text`,
 and package names have no Preview/Rust suffix. Standard build entry points and
 release CI build Rust on every platform.
@@ -14,8 +14,8 @@ bash scripts/build-web.sh
 bash scripts/build-windows.sh
 ```
 
-The browser output is `dist/web`, packaged as `JottaText-0.8.1-web.zip`.
-The Flatpak is `dist/JottaText-0.8.1-x86_64.flatpak`, built inside the Freedesktop
+The browser output is `dist/web`, packaged as `JottaText-0.8.2-web.zip`.
+The Flatpak is `dist/JottaText-0.8.2-x86_64.flatpak`, built inside the Freedesktop
 25.08 SDK. Build scripts accept `--offline` after dependencies are cached.
 Rust-specific script names remain as developer-compatible aliases.
 
@@ -84,10 +84,11 @@ and are not published as main-version artifacts.
   relative paths; a standalone filename matches a unique project entry where
   available. Importing an already-open identity focuses that buffer. Downloads do
   not grant ongoing access to the source file on the device.
-- Basic recovery of tab order, active file and unsaved content, saved every two
-  seconds and on normal shutdown. Undo history and cursor positions are not yet
-  recovered. Native recovery is under eframe's Jotta Text app-data
-  directory; browser recovery uses `jotta-rust-session-v1` in localStorage.
+- Closing the window or choosing File → Quit keeps all open tabs without a save
+  prompt. Recovery records tab order, active file and unsaved content, including
+  untitled drafts, every two seconds and at shutdown. Undo history and cursor
+  positions are not yet recovered. Native recovery is under eframe's Jotta Text
+  app-data directory. Browser recovery uses `jotta-rust-session-v1` in localStorage.
 - JetBrains Mono from the existing project fonts.
 - The v0.7.2 workbench layout, with its original Rubik interface font, icon font,
   menu bar, action rail, explorer, tabs, status bar and Preferences layout.
@@ -140,12 +141,11 @@ read-only access to those two appearance locations for this migration.
 Different font rasterizers can produce small antialiasing differences even
 when using the same font files and layout measurements.
 
-Jotta Text currently accepts UTF-8 files up to 2 MiB. Recovery is disabled when
-the combined document contents exceed 2 MiB; save those files before closing.
-Browser storage quota failures are reported in the status bar. Closing a browser
-tab with dirty buffers requests the browser's normal confirmation. Recovery is
-best effort, not a substitute for saving, and private browsing/clearing site data
-can remove it.
+Jotta Text currently opens UTF-8 files up to 2 MiB each. The combined recovery
+session can exceed that size. The web edition saves the session when you leave
+the page. If browser storage fails, the status bar reports the error and the
+browser may warn before closing with unsaved edits. Clearing site data or
+ending a private browsing session can remove recovery data.
 
 Markdown previews, language servers, Git, media, translations
 and the remaining advanced settings have not moved to Rust yet. Their controls
